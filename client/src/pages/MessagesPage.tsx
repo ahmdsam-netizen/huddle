@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import {
   Send,
@@ -13,15 +13,23 @@ import {
   MessageCircle,
   Check,
   X,
+  Users,
 } from "lucide-react";
 import { apiFetch, formatDateTime, formatRelativeDate, formatShortTime } from "../lib/api";
 import { useAuth } from "../context/AuthContext";
 import Avatar from "../components/Avatar";
+import type {
+  ConversationDetail,
+  ConversationSummary,
+  KnowledgeDate,
+  KnowledgeDateFormat,
+  Message,
+} from "../types";
 
-function getDefaultDateTimeInput() {
+function getDefaultDateTimeInput(): string {
   const d = new Date(Date.now() + 2 * 24 * 60 * 60 * 1000);
   d.setHours(11, 0, 0, 0);
-  const pad = (n) => String(n).padStart(2, "0");
+  const pad = (n: number) => String(n).padStart(2, "0");
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(
     d.getHours()
   )}:${pad(d.getMinutes())}`;
@@ -32,44 +40,45 @@ export default function MessagesPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const paramConvoId = searchParams.get("conversationId");
 
-  const [conversations, setConversations] = useState([]);
+  const [conversations, setConversations] = useState<ConversationSummary[]>([]);
   const [loadingConvos, setLoadingConvos] = useState(true);
-  const [activeId, setActiveId] = useState(paramConvoId ? Number(paramConvoId) : null);
+  const [activeId, setActiveId] = useState<number | null>(
+    paramConvoId ? Number(paramConvoId) : null
+  );
 
-  const [thread, setThread] = useState(null);
-  const [messages, setMessages] = useState([]);
-  const [knowledgeDates, setKnowledgeDates] = useState([]);
+  const [thread, setThread] = useState<ConversationDetail | null>(null);
+  const [messages, setMessages] = useState<Message[]>([]);
+  const [knowledgeDates, setKnowledgeDates] = useState<KnowledgeDate[]>([]);
   const [loadingThread, setLoadingThread] = useState(false);
 
   const [draft, setDraft] = useState("");
   const [sending, setSending] = useState(false);
 
-  // Proposal Modal
   const [showProposalModal, setShowProposalModal] = useState(false);
   const [propDate, setPropDate] = useState(getDefaultDateTimeInput);
-  const [propFormat, setPropFormat] = useState("virtual");
+  const [propFormat, setPropFormat] = useState<KnowledgeDateFormat>("virtual");
   const [propPlace, setPropPlace] = useState("");
   const [propNotes, setPropNotes] = useState("");
   const [submittingProp, setSubmittingProp] = useState(false);
   const [error, setError] = useState("");
 
-  const messagesEndRef = useRef(null);
+  const messagesEndRef = useRef<HTMLDivElement | null>(null);
 
   const loadConversations = useCallback(async () => {
     try {
-      const data = await apiFetch("/conversations");
+      const data = await apiFetch<{ conversations: ConversationSummary[] }>("/conversations");
       const list = data.conversations || [];
       setConversations(list);
       return list;
     } catch (err) {
-      setError(err.message);
+      setError(err instanceof Error ? err.message : "Failed to load groups");
       return [];
     } finally {
       setLoadingConvos(false);
     }
   }, []);
 
-  const loadThread = useCallback(async (convoId) => {
+  const loadThread = useCallback(async (convoId: number | null) => {
     if (!convoId) {
       setThread(null);
       setMessages([]);
@@ -78,18 +87,21 @@ export default function MessagesPage() {
     }
     setLoadingThread(true);
     try {
-      const data = await apiFetch(`/conversations/${convoId}/messages`);
+      const data = await apiFetch<{
+        conversation: ConversationDetail;
+        messages: Message[];
+        knowledge_dates: KnowledgeDate[];
+      }>(`/conversations/${convoId}/messages`);
       setThread(data.conversation);
       setMessages(data.messages || []);
       setKnowledgeDates(data.knowledge_dates || []);
-      // Prefill proposal modal format/location from post defaults
       if (data.conversation?.post) {
         const pf = data.conversation.post.format;
         setPropFormat(pf === "in-person" ? "in-person" : "virtual");
         setPropPlace(data.conversation.post.location_or_link || "");
       }
     } catch (err) {
-      setError(err.message);
+      setError(err instanceof Error ? err.message : "Failed to load conversation");
     } finally {
       setLoadingThread(false);
     }
@@ -111,12 +123,10 @@ export default function MessagesPage() {
     }
   }, [activeId, loadThread]);
 
-  // Auto-scroll on new messages
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages.length]);
 
-  // Socket.io room & live listeners
   useEffect(() => {
     if (!socket) return;
 
@@ -124,7 +134,7 @@ export default function MessagesPage() {
       socket.emit("conversation:join", activeId);
     }
 
-    const onNewMessage = (msg) => {
+    const onNewMessage = (msg: Message) => {
       if (Number(msg.conversation_id) === Number(activeId)) {
         setMessages((prev) => {
           if (prev.some((m) => m.id === msg.id)) return prev;
@@ -134,21 +144,22 @@ export default function MessagesPage() {
       loadConversations();
     };
 
-    const onDateUpdated = ({ conversation_id }) => {
+    const onDateUpdated = ({ conversation_id }: { conversation_id: number }) => {
       if (Number(conversation_id) === Number(activeId)) {
         loadThread(activeId);
       }
       loadConversations();
     };
 
-    const onNotification = () => {
+    const onGroupUpdate = () => {
       loadConversations();
+      if (activeId) loadThread(activeId);
     };
 
     socket.on("message:new", onNewMessage);
     socket.on("date:updated", onDateUpdated);
-    socket.on("notification:message", onNotification);
-    socket.on("conversation:created", onNotification);
+    socket.on("notification:message", onGroupUpdate);
+    socket.on("conversation:created", onGroupUpdate);
 
     return () => {
       if (activeId) {
@@ -156,23 +167,23 @@ export default function MessagesPage() {
       }
       socket.off("message:new", onNewMessage);
       socket.off("date:updated", onDateUpdated);
-      socket.off("notification:message", onNotification);
-      socket.off("conversation:created", onNotification);
+      socket.off("notification:message", onGroupUpdate);
+      socket.off("conversation:created", onGroupUpdate);
     };
   }, [socket, activeId, loadConversations, loadThread]);
 
-  const selectConversation = (id) => {
+  const selectConversation = (id: number) => {
     setActiveId(id);
     setSearchParams({ conversationId: String(id) });
   };
 
-  const handleSendMessage = async (e) => {
+  const handleSendMessage = async (e: FormEvent) => {
     e.preventDefault();
     if (!draft.trim() || !activeId) return;
     setSending(true);
     setError("");
     try {
-      const res = await apiFetch(`/conversations/${activeId}/messages`, {
+      const res = await apiFetch<{ message: Message }>(`/conversations/${activeId}/messages`, {
         method: "POST",
         body: JSON.stringify({ content: draft }),
       });
@@ -182,13 +193,13 @@ export default function MessagesPage() {
       );
       loadConversations();
     } catch (err) {
-      setError(err.message);
+      setError(err instanceof Error ? err.message : "Failed to send message");
     } finally {
       setSending(false);
     }
   };
 
-  const handleProposeDate = async (e) => {
+  const handleProposeDate = async (e: FormEvent) => {
     e.preventDefault();
     if (!activeId) return;
     setSubmittingProp(true);
@@ -208,13 +219,17 @@ export default function MessagesPage() {
       await loadThread(activeId);
       await loadConversations();
     } catch (err) {
-      setError(err.message);
+      setError(err instanceof Error ? err.message : "Failed to propose date");
     } finally {
       setSubmittingProp(false);
     }
   };
 
-  const handleRespondDate = async (dateId, action, openNewModalAfter = false) => {
+  const handleRespondDate = async (
+    dateId: number,
+    action: "confirm" | "decline" | "cancel",
+    openNewModalAfter = false
+  ) => {
     if (!activeId) return;
     setError("");
     try {
@@ -229,7 +244,7 @@ export default function MessagesPage() {
         setShowProposalModal(true);
       }
     } catch (err) {
-      setError(err.message);
+      setError(err instanceof Error ? err.message : "Failed to update Knowledge Date");
     }
   };
 
@@ -239,9 +254,9 @@ export default function MessagesPage() {
   return (
     <div className="space-y-4">
       <div>
-        <h1 className="font-display text-3xl font-semibold tracking-tight">Messages</h1>
+        <h1 className="font-display text-3xl font-semibold tracking-tight">Group Messages</h1>
         <p className="text-sm text-[#6D6458] mt-0.5">
-          Unlocked conversations with approved partners — chat and lock in your Knowledge Date.
+          Everyone approved on the same post joins the same group to chat and agree on a Knowledge Date.
         </p>
       </div>
 
@@ -255,7 +270,7 @@ export default function MessagesPage() {
       )}
 
       <div className="bg-[#FFFDF9] border border-[#E8E1D5] rounded-2xl overflow-hidden shadow-2xs grid grid-cols-1 md:grid-cols-12 h-[calc(100vh-195px)] min-h-[500px]">
-        {/* Left Conversation List */}
+        {/* Left Group List */}
         <aside
           className={`md:col-span-5 lg:col-span-4 border-r border-[#EFE9DE] flex flex-col min-h-0 overflow-hidden ${
             activeId ? "hidden md:flex" : "flex"
@@ -263,7 +278,7 @@ export default function MessagesPage() {
         >
           <div className="px-4 py-3 border-b border-[#EFE9DE] bg-[#FAF7F2]/70">
             <p className="text-xs font-semibold uppercase tracking-wider text-[#7A7164]">
-              Unlocked Chats ({conversations.length})
+              Huddle Groups ({conversations.length})
             </p>
           </div>
 
@@ -277,9 +292,9 @@ export default function MessagesPage() {
             ) : conversations.length === 0 ? (
               <div className="p-8 text-center">
                 <MessageCircle className="w-8 h-8 text-[#C85A3A] mx-auto mb-2.5 opacity-80" />
-                <p className="text-sm font-semibold text-[#1F1D1A] mb-1">No chats unlocked yet</p>
+                <p className="text-sm font-semibold text-[#1F1D1A] mb-1">No groups unlocked yet</p>
                 <p className="text-xs text-[#7A7164] mb-4">
-                  Once a host approves your “Count Me In” request—or you approve someone on your post—your chat opens here.
+                  Once a host approves your “Count Me In” request—or you approve folks on your post—the post group chat opens here.
                 </p>
                 <Link
                   to="/feed"
@@ -292,6 +307,12 @@ export default function MessagesPage() {
               conversations.map((c) => {
                 const isActive = c.id === activeId;
                 const dStatus = c.active_date?.status;
+                const otherMembers = c.members.filter((m) => m.id !== user?.id);
+                const memberNames =
+                  otherMembers.length > 0
+                    ? otherMembers.map((m) => m.name.split(" ")[0]).join(", ")
+                    : "Just you";
+
                 return (
                   <button
                     key={c.id}
@@ -301,21 +322,35 @@ export default function MessagesPage() {
                       isActive ? "bg-[#F5EFE5]" : "hover:bg-[#FAF7F2]"
                     }`}
                   >
-                    <Avatar name={c.partner.name} color={c.partner.avatar_color} size="md" />
+                    {/* Stacked Group Avatars */}
+                    <div className="flex -space-x-2 shrink-0 pt-0.5">
+                      {c.members.slice(0, 3).map((m) => (
+                        <Avatar
+                          key={m.id}
+                          name={m.name}
+                          color={m.avatar_color}
+                          size="sm"
+                          className="ring-2 ring-[#FFFDF9]"
+                        />
+                      ))}
+                    </div>
+
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center justify-between gap-2">
-                        <p className="text-sm font-semibold text-[#1F1D1A] truncate">
-                          {c.partner.name}
+                        <p className="text-xs font-semibold text-[#C85A3A] truncate">
+                          {c.post.title}
                         </p>
                         <span className="text-[11px] text-[#8C8275] shrink-0">
                           {formatRelativeDate(c.last_message_at)}
                         </span>
                       </div>
-                      <p className="text-xs font-medium text-[#C85A3A] truncate mt-0.5">
-                        {c.post.title}
+                      <p className="text-xs font-medium text-[#1F1D1A] truncate mt-0.5">
+                        {memberNames} · {c.member_count} in group
                       </p>
                       <p className="text-xs text-[#6D6458] truncate mt-1">
-                        {c.last_message || "Start chatting"}
+                        {c.last_message_sender_name
+                          ? `${c.last_message_sender_name.split(" ")[0]}: ${c.last_message}`
+                          : c.last_message || "Start chatting"}
                       </p>
                       {dStatus === "confirmed" && (
                         <span className="inline-flex items-center gap-1 mt-1.5 px-2 py-0.5 rounded-full bg-[#EBF3F1] text-[#2F5D50] text-[10px] font-semibold">
@@ -337,7 +372,7 @@ export default function MessagesPage() {
           </div>
         </aside>
 
-        {/* Right Active Thread */}
+        {/* Right Active Group Thread */}
         <section
           className={`md:col-span-7 lg:col-span-8 flex flex-col min-h-0 overflow-hidden ${
             activeId ? "flex" : "hidden md:flex"
@@ -347,10 +382,10 @@ export default function MessagesPage() {
             <div className="flex-1 flex flex-col items-center justify-center p-8 text-center">
               <Coffee className="w-10 h-10 text-[#C85A3A] mb-3 opacity-80" />
               <h3 className="font-display text-xl font-semibold mb-1">
-                {loadingThread ? "Loading conversation..." : "Pick a conversation"}
+                {loadingThread ? "Loading group chat..." : "Pick a Huddle group"}
               </h3>
               <p className="text-sm text-[#7A7164] max-w-sm">
-                Select an unlocked chat on the left to talk about the topic and agree on a Knowledge Date.
+                Select a post group on the left to talk about the topic and agree on a Knowledge Date.
               </p>
             </div>
           ) : (
@@ -369,28 +404,32 @@ export default function MessagesPage() {
                     >
                       <ArrowLeft className="w-4 h-4" />
                     </button>
-                    <Link to={`/profile/${thread.partner.id}`} className="shrink-0">
-                      <Avatar
-                        name={thread.partner.name}
-                        color={thread.partner.avatar_color}
-                        size="md"
-                      />
-                    </Link>
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-2 flex-wrap">
-                        <Link
-                          to={`/profile/${thread.partner.id}`}
-                          className="text-sm font-semibold text-[#1F1D1A] hover:text-[#C85A3A] whitespace-nowrap"
-                        >
-                          {thread.partner.name}
-                        </Link>
-                        <span className="px-2 py-0.5 rounded-full bg-[#F3EDE3] text-[10px] font-semibold uppercase tracking-wide text-[#6D6458] whitespace-nowrap shrink-0">
-                          {thread.role === "host" ? "You're Hosting" : "Guest"}
+                        <h2 className="font-display text-base sm:text-lg font-semibold text-[#1F1D1A] truncate">
+                          {thread.post.title}
+                        </h2>
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#F3EDE3] text-[10px] font-semibold uppercase tracking-wide text-[#6D6458] whitespace-nowrap shrink-0">
+                          <Users className="w-3 h-3" />
+                          {thread.members.length} members
                         </span>
                       </div>
-                      <p className="text-xs text-[#6D6458] truncate">
-                        {thread.partner.headline || "Huddle Member"}
-                      </p>
+                      {/* Member Chips */}
+                      <div className="flex items-center gap-2 flex-wrap mt-1.5">
+                        {thread.members.map((m) => (
+                          <Link
+                            key={m.id}
+                            to={`/profile/${m.id}`}
+                            className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-[#FAF7F2] border border-[#EAE2D6] hover:border-[#C85A3A] text-xs text-[#3E3831] transition-colors"
+                          >
+                            <Avatar name={m.name} color={m.avatar_color} size="xs" className="!w-5 !h-5 !text-[10px]" />
+                            <span className="font-medium">{m.name.split(" ")[0]}</span>
+                            {m.role === "host" && (
+                              <span className="text-[10px] text-[#C85A3A] font-semibold">Host</span>
+                            )}
+                          </Link>
+                        ))}
+                      </div>
                     </div>
                   </div>
 
@@ -404,24 +443,23 @@ export default function MessagesPage() {
                   </button>
                 </div>
 
-                {/* Topic & Active Knowledge Date Banner */}
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 px-3 py-2 rounded-xl bg-[#FAF7F2] border border-[#EAE2D6] text-xs">
-                  <div className="min-w-0">
-                    <span className="text-[#8C8275] font-medium">Topic: </span>
-                    <span className="font-semibold text-[#1F1D1A]">{thread.post.title}</span>
-                  </div>
+                {/* Knowledge Date Status Banner */}
+                <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-xl bg-[#FAF7F2] border border-[#EAE2D6] text-xs">
+                  <span className="text-[#6D6458]">
+                    {thread.role === "host" ? "You're hosting this topic group" : "You joined this topic group"}
+                  </span>
                   {confirmedDate ? (
-                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#EBF3F1] text-[#2F5D50] font-semibold shrink-0">
+                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#EBF3F1] text-[#2F5D50] font-semibold">
                       <CalendarCheck className="w-3.5 h-3.5" />
                       Confirmed: {formatDateTime(confirmedDate.scheduled_at)}
                     </span>
                   ) : pendingDate ? (
-                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#FEF6E6] text-[#9A6715] font-semibold shrink-0">
+                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#FEF6E6] text-[#9A6715] font-semibold">
                       <Clock className="w-3.5 h-3.5" />
                       Proposed: {formatDateTime(pendingDate.scheduled_at)}
                     </span>
                   ) : (
-                    <span className="text-[#8C8275] shrink-0">No Knowledge Date set yet</span>
+                    <span className="text-[#8C8275]">No Knowledge Date set yet</span>
                   )}
                 </div>
               </div>
@@ -470,6 +508,15 @@ export default function MessagesPage() {
                             </span>
                           </div>
 
+                          {(msg.sender?.name || meta.proposer_name) && (
+                            <p className="text-[11px] text-[#7A7164]">
+                              Proposed by{" "}
+                              <span className="font-semibold text-[#1F1D1A]">
+                                {isMe ? "You" : msg.sender?.name || meta.proposer_name}
+                              </span>
+                            </p>
+                          )}
+
                           <div className="space-y-1.5 text-sm">
                             <p className="font-semibold text-[#1F1D1A] flex items-center gap-2">
                               <Clock className="w-4 h-4 text-[#7A7164]" />
@@ -493,11 +540,11 @@ export default function MessagesPage() {
                             )}
                           </div>
 
-                          {canRespond && (
+                          {canRespond && meta.date_id && (
                             <div className="flex gap-2 pt-1">
                               <button
                                 type="button"
-                                onClick={() => handleRespondDate(meta.date_id, "confirm")}
+                                onClick={() => handleRespondDate(meta.date_id!, "confirm")}
                                 className="flex-1 inline-flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl bg-[#2F5D50] hover:bg-[#254A40] text-white text-xs font-semibold transition-colors"
                               >
                                 <Check className="w-3.5 h-3.5" />
@@ -505,7 +552,7 @@ export default function MessagesPage() {
                               </button>
                               <button
                                 type="button"
-                                onClick={() => handleRespondDate(meta.date_id, "decline", true)}
+                                onClick={() => handleRespondDate(meta.date_id!, "decline", true)}
                                 className="inline-flex items-center justify-center gap-1 py-2 px-3 rounded-xl border border-[#DED6C8] text-xs font-semibold text-[#574F45] hover:bg-[#FAF7F2]"
                               >
                                 Suggest Another
@@ -515,19 +562,19 @@ export default function MessagesPage() {
 
                           {status === "proposed" && isMe && (
                             <p className="text-[11px] text-[#8C8275] italic">
-                              Waiting for {thread.partner.name.split(" ")[0]} to agree...
+                              Waiting for another group member to agree...
                             </p>
                           )}
 
-                          {status === "confirmed" && (
+                          {status === "confirmed" && meta.date_id && (
                             <div className="flex items-center justify-between pt-1 border-t border-[#F2ECE2]">
                               <span className="text-[11px] font-semibold text-[#2F5D50] flex items-center gap-1">
                                 <CalendarCheck className="w-3.5 h-3.5" />
-                                Locked in!
+                                Locked in for the group!
                               </span>
                               <button
                                 type="button"
-                                onClick={() => handleRespondDate(meta.date_id, "cancel")}
+                                onClick={() => handleRespondDate(meta.date_id!, "cancel")}
                                 className="text-[11px] text-[#8C8275] hover:text-[#B34B2D] inline-flex items-center gap-1"
                               >
                                 <CalendarX className="w-3 h-3" /> Cancel
@@ -542,8 +589,15 @@ export default function MessagesPage() {
                   return (
                     <div
                       key={msg.id}
-                      className={`flex ${isMe ? "justify-end" : "justify-start"}`}
+                      className={`flex items-end gap-2 ${isMe ? "justify-end" : "justify-start"}`}
                     >
+                      {!isMe && (
+                        <Avatar
+                          name={msg.sender?.name || "?"}
+                          color={msg.sender?.avatar_color || "#8C8275"}
+                          size="xs"
+                        />
+                      )}
                       <div
                         className={`max-w-[78%] rounded-2xl px-4 py-2.5 text-sm shadow-2xs ${
                           isMe
@@ -551,6 +605,11 @@ export default function MessagesPage() {
                             : "bg-white border border-[#E8E1D5] text-[#1F1D1A] rounded-bl-sm"
                         }`}
                       >
+                        {!isMe && msg.sender?.name && (
+                          <p className="text-[11px] font-semibold text-[#C85A3A] mb-0.5">
+                            {msg.sender.name}
+                          </p>
+                        )}
                         <p className="whitespace-pre-wrap leading-relaxed">{msg.content}</p>
                         <p
                           className={`text-[10px] mt-1 text-right ${
@@ -575,7 +634,7 @@ export default function MessagesPage() {
                   type="text"
                   value={draft}
                   onChange={(e) => setDraft(e.target.value)}
-                  placeholder={`Message ${thread.partner.name.split(" ")[0]}...`}
+                  placeholder="Message the group..."
                   className="flex-1 px-4 py-2.5 rounded-xl border border-[#DED6C8] bg-[#FAF7F2] text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#C85A3A]/30"
                 />
                 <button
@@ -600,7 +659,7 @@ export default function MessagesPage() {
               <div>
                 <h2 className="font-display text-2xl font-semibold">Plan Knowledge Date</h2>
                 <p className="text-xs text-[#6D6458]">
-                  Propose a time and place with {thread?.partner?.name}.
+                  Propose a time and place for this group ({thread?.members.length} members).
                 </p>
               </div>
               <button
@@ -631,10 +690,12 @@ export default function MessagesPage() {
                   Format
                 </label>
                 <div className="grid grid-cols-2 gap-2">
-                  {[
-                    { value: "virtual", label: "Virtual Call" },
-                    { value: "in-person", label: "In-Person Coffee" },
-                  ].map((opt) => (
+                  {(
+                    [
+                      { value: "virtual", label: "Virtual Call" },
+                      { value: "in-person", label: "In-Person Coffee" },
+                    ] as const
+                  ).map((opt) => (
                     <button
                       key={opt.value}
                       type="button"
@@ -697,7 +758,7 @@ export default function MessagesPage() {
                   disabled={submittingProp}
                   className="px-4 py-2 rounded-xl bg-[#C85A3A] hover:bg-[#B24D30] text-white text-xs font-semibold"
                 >
-                  {submittingProp ? "Sending..." : "Send Proposal to Chat"}
+                  {submittingProp ? "Sending..." : "Send Proposal to Group"}
                 </button>
               </div>
             </form>

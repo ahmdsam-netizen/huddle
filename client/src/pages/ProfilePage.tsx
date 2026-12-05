@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import {
   MapPin,
@@ -16,6 +16,7 @@ import { apiFetch, formatDateTime } from "../lib/api";
 import { useAuth } from "../context/AuthContext";
 import Avatar from "../components/Avatar";
 import FormatBadge from "../components/FormatBadge";
+import type { KnowledgeDateSummary, Post, User } from "../types";
 
 const COLOR_OPTIONS = [
   "#C85A3A",
@@ -28,21 +29,29 @@ const COLOR_OPTIONS = [
 ];
 
 export default function ProfilePage() {
-  const { id } = useParams();
+  const { id } = useParams<{ id: string }>();
   const { user: currentUser, setUser: setCurrentUser } = useAuth();
   const navigate = useNavigate();
 
   const targetId = id ? Number(id) : currentUser?.id;
   const isOwnProfile = !id || Number(id) === currentUser?.id;
 
-  const [profile, setProfile] = useState(null);
+  const [profile, setProfile] = useState<User | null>(null);
   const [stats, setStats] = useState({ confirmed_dates: 0, total_posts: 0 });
-  const [posts, setPosts] = useState([]);
-  const [myDates, setMyDates] = useState([]);
+  const [posts, setPosts] = useState<Post[]>([]);
+  const [myDates, setMyDates] = useState<KnowledgeDateSummary[]>([]);
   const [loading, setLoading] = useState(true);
 
   const [editing, setEditing] = useState(false);
-  const [form, setForm] = useState({
+  const [form, setForm] = useState<{
+    name: string;
+    headline: string;
+    location: string;
+    bio: string;
+    avatar_color: string;
+    can_share: string[];
+    want_to_learn: string[];
+  }>({
     name: "",
     headline: "",
     location: "",
@@ -60,7 +69,11 @@ export default function ProfilePage() {
     if (!targetId) return;
     setLoading(true);
     try {
-      const data = await apiFetch(`/users/${targetId}`);
+      const data = await apiFetch<{
+        user: User;
+        stats: { confirmed_dates: number; total_posts: number };
+        posts: Post[];
+      }>(`/users/${targetId}`);
       setProfile(data.user);
       setStats(data.stats || { confirmed_dates: 0, total_posts: 0 });
       setPosts(data.posts || []);
@@ -75,7 +88,7 @@ export default function ProfilePage() {
           can_share: data.user.can_share || [],
           want_to_learn: data.user.want_to_learn || [],
         });
-        const datesRes = await apiFetch("/users/me/dates");
+        const datesRes = await apiFetch<{ dates: KnowledgeDateSummary[] }>("/users/me/dates");
         setMyDates(datesRes.dates || []);
       }
     } finally {
@@ -87,7 +100,11 @@ export default function ProfilePage() {
     loadProfile();
   }, [loadProfile]);
 
-  const addTagTo = (field, rawValue, resetFn) => {
+  const addTagTo = (
+    field: "can_share" | "want_to_learn",
+    rawValue: string,
+    resetFn: (val: string) => void
+  ) => {
     const clean = rawValue.trim();
     if (!clean) return;
     if (form[field].some((t) => t.toLowerCase() === clean.toLowerCase())) return;
@@ -95,19 +112,19 @@ export default function ProfilePage() {
     resetFn("");
   };
 
-  const removeTagFrom = (field, tag) => {
+  const removeTagFrom = (field: "can_share" | "want_to_learn", tag: string) => {
     setForm((prev) => ({
       ...prev,
       [field]: prev[field].filter((t) => t !== tag),
     }));
   };
 
-  const handleSave = async (e) => {
+  const handleSave = async (e: FormEvent) => {
     e.preventDefault();
     setSaving(true);
     setMessage("");
     try {
-      const data = await apiFetch("/users/me", {
+      const data = await apiFetch<{ user: User }>("/users/me", {
         method: "PUT",
         body: JSON.stringify(form),
       });
@@ -116,7 +133,7 @@ export default function ProfilePage() {
       setEditing(false);
       setMessage("Profile updated!");
     } catch (err) {
-      setMessage(err.message);
+      setMessage(err instanceof Error ? err.message : "Failed to save profile");
     } finally {
       setSaving(false);
     }
@@ -145,7 +162,6 @@ export default function ProfilePage() {
         </div>
       )}
 
-      {/* Main Profile Card */}
       <section className="bg-[#FFFDF9] border border-[#E8E1D5] rounded-2xl p-6 sm:p-8 shadow-2xs">
         {!editing ? (
           <div className="space-y-6">
@@ -186,7 +202,6 @@ export default function ProfilePage() {
               </p>
             )}
 
-            {/* Quick Stats */}
             <div className="flex flex-wrap gap-4 py-4 border-y border-[#EFE9DE]">
               <div className="px-4 py-2.5 rounded-xl bg-[#FAF7F2] border border-[#EAE2D6]">
                 <p className="text-xl font-bold font-display text-[#1F1D1A]">
@@ -202,7 +217,6 @@ export default function ProfilePage() {
               </div>
             </div>
 
-            {/* Interests Grid */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
               <div>
                 <h2 className="text-xs font-semibold uppercase tracking-wider text-[#7A7164] mb-2.5 flex items-center gap-1.5">
@@ -248,7 +262,6 @@ export default function ProfilePage() {
             </div>
           </div>
         ) : (
-          /* Edit Form */
           <form onSubmit={handleSave} className="space-y-5">
             <div className="flex items-center justify-between">
               <h2 className="font-display text-2xl font-semibold">Edit Your Profile</h2>
@@ -430,7 +443,6 @@ export default function ProfilePage() {
         )}
       </section>
 
-      {/* Own Profile: Scheduled / Proposed Knowledge Dates */}
       {isOwnProfile && (
         <section className="bg-[#FFFDF9] border border-[#E8E1D5] rounded-2xl p-6 shadow-2xs space-y-4">
           <div className="flex items-center justify-between">
@@ -439,68 +451,82 @@ export default function ProfilePage() {
               Your Knowledge Dates
             </h2>
             <Link to="/messages" className="text-xs font-semibold text-[#C85A3A] hover:underline">
-              Open Messages →
+              Open Group Messages →
             </Link>
           </div>
 
           {myDates.length === 0 ? (
             <p className="text-sm text-[#7A7164]">
-              No Knowledge Dates scheduled yet. Once you chat with an approved match, use “Plan Knowledge Date” to lock one in!
+              No Knowledge Dates scheduled yet. Once your post group chats, use “Plan Date” to lock one in!
             </p>
           ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-              {myDates.map((kd) => (
-                <div
-                  key={kd.id}
-                  className="p-4 rounded-xl border border-[#EAE2D6] bg-[#FAF7F2] flex flex-col justify-between gap-3"
-                >
-                  <div className="space-y-2">
-                    <div className="flex items-center justify-between gap-2">
-                      <span
-                        className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold capitalize ${
-                          kd.status === "confirmed"
-                            ? "bg-[#EBF3F1] text-[#2F5D50]"
-                            : "bg-[#FEF6E6] text-[#9A6715]"
-                        }`}
-                      >
-                        {kd.status}
-                      </span>
-                      <span className="text-xs font-medium text-[#6D6458] flex items-center gap-1">
-                        <Clock className="w-3.5 h-3.5" />
-                        {formatDateTime(kd.scheduled_at)}
-                      </span>
-                    </div>
-                    <h3 className="font-display text-base font-semibold text-[#1F1D1A]">
-                      {kd.post_title}
-                    </h3>
-                    <div className="flex items-center gap-2 text-xs text-[#574F45]">
-                      <Avatar name={kd.partner_name} color={kd.partner_avatar_color} size="xs" />
-                      <span>with {kd.partner_name}</span>
-                    </div>
-                    {kd.place_or_link && (
-                      <p className="text-xs text-[#6D6458] flex items-center gap-1.5">
-                        <MapPin className="w-3.5 h-3.5" />
-                        {kd.place_or_link}
-                      </p>
-                    )}
-                  </div>
-
-                  <button
-                    type="button"
-                    onClick={() => navigate(`/messages?conversationId=${kd.conversation_id}`)}
-                    className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-[#DED6C8] hover:border-[#1F1D1A] text-xs font-semibold text-[#1F1D1A]"
+              {myDates.map((kd) => {
+                const others = (kd.members || []).filter((m) => m.id !== currentUser?.id);
+                return (
+                  <div
+                    key={kd.id}
+                    className="p-4 rounded-xl border border-[#EAE2D6] bg-[#FAF7F2] flex flex-col justify-between gap-3"
                   >
-                    <MessageCircle className="w-3.5 h-3.5" />
-                    View Chat
-                  </button>
-                </div>
-              ))}
+                    <div className="space-y-2">
+                      <div className="flex items-center justify-between gap-2">
+                        <span
+                          className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold capitalize ${
+                            kd.status === "confirmed"
+                              ? "bg-[#EBF3F1] text-[#2F5D50]"
+                              : "bg-[#FEF6E6] text-[#9A6715]"
+                          }`}
+                        >
+                          {kd.status}
+                        </span>
+                        <span className="text-xs font-medium text-[#6D6458] flex items-center gap-1">
+                          <Clock className="w-3.5 h-3.5" />
+                          {formatDateTime(kd.scheduled_at)}
+                        </span>
+                      </div>
+                      <h3 className="font-display text-base font-semibold text-[#1F1D1A]">
+                        {kd.post_title}
+                      </h3>
+                      <div className="flex items-center gap-2 text-xs text-[#574F45]">
+                        <div className="flex -space-x-1.5">
+                          {others.slice(0, 3).map((m) => (
+                            <Avatar
+                              key={m.id}
+                              name={m.name}
+                              color={m.avatar_color}
+                              size="xs"
+                              className="ring-2 ring-[#FAF7F2]"
+                            />
+                          ))}
+                        </div>
+                        <span className="truncate">
+                          with {others.map((m) => m.name.split(" ")[0]).join(", ") || "group"}
+                        </span>
+                      </div>
+                      {kd.place_or_link && (
+                        <p className="text-xs text-[#6D6458] flex items-center gap-1.5">
+                          <MapPin className="w-3.5 h-3.5" />
+                          {kd.place_or_link}
+                        </p>
+                      )}
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => navigate(`/messages?conversationId=${kd.conversation_id}`)}
+                      className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-[#DED6C8] hover:border-[#1F1D1A] text-xs font-semibold text-[#1F1D1A]"
+                    >
+                      <MessageCircle className="w-3.5 h-3.5" />
+                      View Group Chat
+                    </button>
+                  </div>
+                );
+              })}
             </div>
           )}
         </section>
       )}
 
-      {/* Open Posts by this user */}
       <section className="bg-[#FFFDF9] border border-[#E8E1D5] rounded-2xl p-6 shadow-2xs space-y-4">
         <h2 className="font-display text-xl font-semibold">
           Open Knowledge Dates by {profile.name.split(" ")[0]}

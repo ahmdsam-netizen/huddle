@@ -1,19 +1,52 @@
-import { createContext, useCallback, useContext, useEffect, useState } from "react";
-import { io } from "socket.io-client";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useState,
+  type Dispatch,
+  type ReactNode,
+  type SetStateAction,
+} from "react";
+import { io, type Socket } from "socket.io-client";
 import { apiFetch, getToken, setToken } from "../lib/api";
+import type { ConversationSummary, MyPost, User } from "../types";
 
-const AuthContext = createContext(null);
+interface RegisterPayload {
+  name: string;
+  email: string;
+  password: string;
+  headline?: string;
+  bio?: string;
+  location?: string;
+}
 
-export function AuthProvider({ children }) {
-  const [user, setUser] = useState(null);
-  const [demoUsers, setDemoUsers] = useState([]);
+interface AuthContextValue {
+  user: User | null;
+  setUser: Dispatch<SetStateAction<User | null>>;
+  demoUsers: User[];
+  loading: boolean;
+  socket: Socket | null;
+  badges: { pendingRequests: number; conversations: number };
+  refreshBadges: () => Promise<void>;
+  login: (email: string, password: string) => Promise<User>;
+  register: (payload: RegisterPayload) => Promise<User>;
+  demoLogin: (userId: number) => Promise<User>;
+  logout: () => void;
+}
+
+const AuthContext = createContext<AuthContextValue | null>(null);
+
+export function AuthProvider({ children }: { children: ReactNode }) {
+  const [user, setUser] = useState<User | null>(null);
+  const [demoUsers, setDemoUsers] = useState<User[]>([]);
   const [loading, setLoading] = useState(true);
-  const [socket, setSocket] = useState(null);
+  const [socket, setSocket] = useState<Socket | null>(null);
   const [badges, setBadges] = useState({ pendingRequests: 0, conversations: 0 });
 
   const fetchDemoUsers = useCallback(async () => {
     try {
-      const data = await apiFetch("/auth/demo-users");
+      const data = await apiFetch<{ users: User[] }>("/auth/demo-users");
       setDemoUsers(data.users || []);
     } catch {
       // ignore if server unreachable initially
@@ -27,8 +60,8 @@ export function AuthProvider({ children }) {
     }
     try {
       const [mineRes, convosRes] = await Promise.all([
-        apiFetch("/posts/mine"),
-        apiFetch("/conversations"),
+        apiFetch<{ posts: MyPost[] }>("/posts/mine"),
+        apiFetch<{ conversations: ConversationSummary[] }>("/conversations"),
       ]);
       const pendingRequests = (mineRes.posts || []).reduce(
         (acc, p) => acc + (p.requests || []).filter((r) => r.status === "pending").length,
@@ -51,7 +84,7 @@ export function AuthProvider({ children }) {
       return;
     }
     try {
-      const data = await apiFetch("/auth/me");
+      const data = await apiFetch<{ user: User }>("/auth/me");
       setUser(data.user);
       await refreshBadges();
     } catch {
@@ -67,7 +100,6 @@ export function AuthProvider({ children }) {
     loadCurrentUser();
   }, [fetchDemoUsers, loadCurrentUser]);
 
-  // Connect Socket.io whenever authenticated user changes
   useEffect(() => {
     const token = getToken();
     if (!user || !token) {
@@ -91,8 +123,8 @@ export function AuthProvider({ children }) {
     };
   }, [user?.id, refreshBadges]);
 
-  const login = async (email, password) => {
-    const data = await apiFetch("/auth/login", {
+  const login = async (email: string, password: string): Promise<User> => {
+    const data = await apiFetch<{ token: string; user: User }>("/auth/login", {
       method: "POST",
       body: JSON.stringify({ email, password }),
     });
@@ -102,8 +134,8 @@ export function AuthProvider({ children }) {
     return data.user;
   };
 
-  const register = async (payload) => {
-    const data = await apiFetch("/auth/register", {
+  const register = async (payload: RegisterPayload): Promise<User> => {
+    const data = await apiFetch<{ token: string; user: User }>("/auth/register", {
       method: "POST",
       body: JSON.stringify(payload),
     });
@@ -113,8 +145,8 @@ export function AuthProvider({ children }) {
     return data.user;
   };
 
-  const demoLogin = async (userId) => {
-    const data = await apiFetch("/auth/demo-login", {
+  const demoLogin = async (userId: number): Promise<User> => {
+    const data = await apiFetch<{ token: string; user: User }>("/auth/demo-login", {
       method: "POST",
       body: JSON.stringify({ userId }),
     });
@@ -151,6 +183,8 @@ export function AuthProvider({ children }) {
   );
 }
 
-export function useAuth() {
-  return useContext(AuthContext);
+export function useAuth(): AuthContextValue {
+  const ctx = useContext(AuthContext);
+  if (!ctx) throw new Error("useAuth must be used inside AuthProvider");
+  return ctx;
 }

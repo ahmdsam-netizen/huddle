@@ -1,10 +1,11 @@
-import { useState } from "react";
+import { useState, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import { Plus, X, Sparkles, Clock, MapPin, Send } from "lucide-react";
 import { apiFetch } from "../lib/api";
 import { useAuth } from "../context/AuthContext";
 import Avatar from "../components/Avatar";
 import FormatBadge from "../components/FormatBadge";
+import type { PostFormat } from "../types";
 
 const SUGGESTED_TAGS = [
   "System Design",
@@ -25,15 +26,15 @@ export default function AddPostPage() {
 
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
-  const [format, setFormat] = useState("either");
+  const [format, setFormat] = useState<PostFormat>("either");
   const [locationOrLink, setLocationOrLink] = useState("");
   const [availability, setAvailability] = useState("");
-  const [tags, setTags] = useState([]);
+  const [tags, setTags] = useState<string[]>([]);
   const [tagInput, setTagInput] = useState("");
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
 
-  const addTag = (raw) => {
+  const addTag = (raw: string) => {
     const clean = raw.trim().replace(/^#/, "");
     if (!clean) return;
     if (tags.some((t) => t.toLowerCase() === clean.toLowerCase())) return;
@@ -42,11 +43,11 @@ export default function AddPostPage() {
     setTagInput("");
   };
 
-  const removeTag = (tag) => {
+  const removeTag = (tag: string) => {
     setTags(tags.filter((t) => t !== tag));
   };
 
-  const handleSubmit = async (e) => {
+  const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     setError("");
     setSubmitting(true);
@@ -64,7 +65,7 @@ export default function AddPostPage() {
       });
       navigate("/my-posts");
     } catch (err) {
-      setError(err.message);
+      setError(err instanceof Error ? err.message : "Failed to create post");
     } finally {
       setSubmitting(false);
     }
@@ -77,12 +78,11 @@ export default function AddPostPage() {
           Host a Knowledge Date
         </h1>
         <p className="text-sm sm:text-base text-[#6D6458] mt-1">
-          Share a topic you want to discuss, teach, or learn together. You approve who joins before chatting.
+          Share a topic you want to discuss, teach, or learn together. Everyone you approve joins this post's group.
         </p>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        {/* Form */}
         <form
           onSubmit={handleSubmit}
           className="lg:col-span-7 bg-[#FFFDF9] border border-[#E8E1D5] rounded-2xl p-5 sm:p-7 space-y-5 shadow-2xs"
@@ -127,11 +127,13 @@ export default function AddPostPage() {
               Preferred Format
             </label>
             <div className="grid grid-cols-3 gap-2.5">
-              {[
-                { value: "either", label: "Either" },
-                { value: "virtual", label: "Virtual Call" },
-                { value: "in-person", label: "In-Person" },
-              ].map((opt) => (
+              {(
+                [
+                  { value: "either", label: "Either" },
+                  { value: "virtual", label: "Virtual Call" },
+                  { value: "in-person", label: "In-Person" },
+                ] as const
+              ).map((opt) => (
                 <button
                   key={opt.value}
                   type="button"

@@ -1,3 +1,4 @@
+import type { ChangeEvent } from "react";
 import { NavLink, Outlet, useNavigate } from "react-router-dom";
 import {
   Compass,
@@ -35,7 +36,7 @@ export default function Layout() {
     { to: "/profile", label: "Profile", icon: UserIcon },
   ];
 
-  const handlePersonaChange = async (e) => {
+  const handlePersonaChange = async (e: ChangeEvent<HTMLSelectElement>) => {
     const id = Number(e.target.value);
     if (!id) return;
     await demoLogin(id);
@@ -107,7 +108,7 @@ export default function Layout() {
               </div>
               <select
                 aria-label="Switch demo persona"
-                value={demoUsers.some((d) => d.id === user?.id) ? user.id : ""}
+                value={demoUsers.some((d) => d.id === user?.id) ? user?.id : ""}
                 onChange={handlePersonaChange}
                 className="w-full text-xs bg-white border border-[#DED6C8] rounded-lg px-2.5 py-1.5 text-[#1F1D1A] focus:outline-none focus:ring-2 focus:ring-[#C85A3A]/30"
               >
@@ -160,7 +161,7 @@ export default function Layout() {
           {demoUsers.length > 0 && (
             <select
               aria-label="Switch demo persona"
-              value={demoUsers.some((d) => d.id === user?.id) ? user.id : ""}
+              value={demoUsers.some((d) => d.id === user?.id) ? user?.id : ""}
               onChange={handlePersonaChange}
               className="text-xs bg-[#FAF7F2] border border-[#DED6C8] rounded-lg px-2 py-1.5 max-w-[140px]"
             >
@@ -201,9 +202,7 @@ export default function Layout() {
               to={item.to}
               className={({ isActive }) =>
                 `relative flex flex-col items-center gap-0.5 px-2.5 py-1 rounded-lg text-[11px] font-medium ${
-                  isActive
-                    ? "text-[#C85A3A]"
-                    : "text-[#6D6458]"
+                  isActive ? "text-[#C85A3A]" : "text-[#6D6458]"
                 }`
               }
             >

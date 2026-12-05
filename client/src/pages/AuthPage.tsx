@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import { Coffee, Sparkles, MessageCircle, CalendarCheck, ArrowRight } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
@@ -8,7 +8,7 @@ export default function AuthPage() {
   const { login, register, demoUsers, demoLogin } = useAuth();
   const navigate = useNavigate();
 
-  const [mode, setMode] = useState("login");
+  const [mode, setMode] = useState<"login" | "register">("login");
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -17,7 +17,7 @@ export default function AuthPage() {
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
 
-  const handleSubmit = async (e) => {
+  const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     setError("");
     setSubmitting(true);
@@ -29,20 +29,20 @@ export default function AuthPage() {
       }
       navigate("/feed");
     } catch (err) {
-      setError(err.message);
+      setError(err instanceof Error ? err.message : "Authentication failed");
     } finally {
       setSubmitting(false);
     }
   };
 
-  const handleDemo = async (userId) => {
+  const handleDemo = async (userId: number) => {
     setError("");
     setSubmitting(true);
     try {
       await demoLogin(userId);
       navigate("/feed");
     } catch (err) {
-      setError(err.message);
+      setError(err instanceof Error ? err.message : "Demo login failed");
     } finally {
       setSubmitting(false);
     }
@@ -66,7 +66,7 @@ export default function AuthPage() {
           <p className="text-[#C7BEB0] text-base sm:text-lg leading-relaxed max-w-lg mb-10">
             Post a topic you want to explore or share. Folks who resonate say{" "}
             <span className="text-[#FAF7F2] font-medium">“Count Me In”</span>. Approve who you vibe
-            with, unlock chat, and lock in a coffee or video date.
+            with, gather everyone in the post group, and lock in a coffee or video date.
           </p>
 
           <div className="space-y-4 max-w-md">
@@ -77,7 +77,7 @@ export default function AuthPage() {
               <div>
                 <p className="font-medium text-sm">Low-pressure & topic-first</p>
                 <p className="text-xs text-[#A39A8E]">
-                  No awkward cold networking — every chat starts with a shared curiosity.
+                  Every huddle starts around a concrete curiosity or topic.
                 </p>
               </div>
             </div>
@@ -86,9 +86,9 @@ export default function AuthPage() {
                 <MessageCircle className="w-4 h-4" />
               </div>
               <div>
-                <p className="font-medium text-sm">Host approves before chat opens</p>
+                <p className="font-medium text-sm">Approved joiners share the same group</p>
                 <p className="text-xs text-[#A39A8E]">
-                  Review intro notes on your posts and open messages only when it feels right.
+                  Host approves interested folks into the post's group chat.
                 </p>
               </div>
             </div>

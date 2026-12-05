@@ -1,6 +1,10 @@
-import { Coffee, Globe, Sparkles } from "lucide-react";
+import { Coffee, Globe, Sparkles, type LucideIcon } from "lucide-react";
+import type { PostFormat } from "../types";
 
-const FORMAT_META = {
+const FORMAT_META: Record<
+  PostFormat,
+  { label: string; icon: LucideIcon; className: string }
+> = {
   virtual: {
     label: "Virtual",
     icon: Globe,
@@ -18,7 +22,7 @@ const FORMAT_META = {
   },
 };
 
-export default function FormatBadge({ format = "either" }) {
+export default function FormatBadge({ format = "either" }: { format?: PostFormat }) {
   const meta = FORMAT_META[format] || FORMAT_META.either;
   const Icon = meta.icon;
 

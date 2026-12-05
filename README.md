@@ -9,13 +9,29 @@ A casual peer-learning social app for **Knowledge Dates** — post a topic you w
 - **Messages** (`/messages`): Real-time Socket.io chat unlocked after approval, with an interactive **Plan Knowledge Date** proposal & confirmation flow.
 - **Profile** (`/profile`): Edit your bio, avatar color, "Happy to Share" & "Curious to Learn" tags, and view confirmed Knowledge Dates.
 
-## Getting Started
+## Run with Docker + PostgreSQL (Recommended)
+
+```bash
+docker compose up --build -d
+```
+
+- Web app (Nginx + React): `http://localhost:5173`
+- API server (Express + Socket.io): `http://localhost:4000`
+- PostgreSQL 16 database: `localhost:5432` (schema auto-created & seeded on first startup)
+
+To stop containers:
+
+```bash
+docker compose down
+```
+
+## Run Locally (without Docker)
+
+Ensure PostgreSQL is running and configure `DATABASE_URL` (see `.env.example`), then:
 
 ```bash
 npm run install:all
 npm run dev
 ```
 
-- Client runs on `http://localhost:5173`
-- Server runs on `http://localhost:4000` (SQLite database auto-created & seeded at `server/data/huddle.db`)
-- Demo accounts all use password `password123` (or use the built-in **Demo Persona Switcher** in the sidebar).
+- Demo accounts all use password `password123` (or use the built-in **Switch Persona (Demo)** dropdown in the sidebar).

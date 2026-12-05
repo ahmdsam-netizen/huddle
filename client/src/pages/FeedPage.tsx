@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import {
   Search,
@@ -16,22 +16,22 @@ import { apiFetch, formatRelativeDate } from "../lib/api";
 import { useAuth } from "../context/AuthContext";
 import Avatar from "../components/Avatar";
 import FormatBadge from "../components/FormatBadge";
+import type { FeedPost } from "../types";
 
 export default function FeedPage() {
   const { user, socket, refreshBadges } = useAuth();
   const navigate = useNavigate();
 
-  const [posts, setPosts] = useState([]);
+  const [posts, setPosts] = useState<FeedPost[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
   const [formatFilter, setFormatFilter] = useState("");
   const [tagFilter, setTagFilter] = useState("");
 
-  // Inline "Count Me In" composer state
-  const [activeRequestPostId, setActiveRequestPostId] = useState(null);
+  const [activeRequestPostId, setActiveRequestPostId] = useState<number | null>(null);
   const [noteText, setNoteText] = useState("");
-  const [submittingId, setSubmittingId] = useState(null);
-  const [toast, setToast] = useState(null);
+  const [submittingId, setSubmittingId] = useState<number | null>(null);
+  const [toast, setToast] = useState<{ type: "success" | "error"; message: string } | null>(null);
 
   const loadPosts = useCallback(async () => {
     setLoading(true);
@@ -40,10 +40,13 @@ export default function FeedPage() {
       if (search.trim()) params.set("search", search.trim());
       if (formatFilter) params.set("format", formatFilter);
       if (tagFilter) params.set("tag", tagFilter);
-      const data = await apiFetch(`/posts?${params.toString()}`);
+      const data = await apiFetch<{ posts: FeedPost[] }>(`/posts?${params.toString()}`);
       setPosts(data.posts || []);
     } catch (err) {
-      setToast({ type: "error", message: err.message });
+      setToast({
+        type: "error",
+        message: err instanceof Error ? err.message : "Failed to load posts",
+      });
     } finally {
       setLoading(false);
     }
@@ -64,7 +67,7 @@ export default function FeedPage() {
   }, [socket, loadPosts]);
 
   const popularTags = useMemo(() => {
-    const counts = new Map();
+    const counts = new Map<string, number>();
     posts.forEach((p) => {
       (p.tags || []).forEach((t) => counts.set(t, (counts.get(t) || 0) + 1));
     });
@@ -74,12 +77,12 @@ export default function FeedPage() {
       .map(([tag]) => tag);
   }, [posts]);
 
-  const handleOpenComposer = (postId) => {
+  const handleOpenComposer = (postId: number) => {
     setActiveRequestPostId(postId);
     setNoteText("");
   };
 
-  const handleSendRequest = async (e, postId) => {
+  const handleSendRequest = async (e: FormEvent, postId: number) => {
     e.preventDefault();
     setSubmittingId(postId);
     try {
@@ -91,12 +94,15 @@ export default function FeedPage() {
       setNoteText("");
       setToast({
         type: "success",
-        message: "Sent! The host will review your intro note and can unlock chat.",
+        message: "Sent! The host will review your intro note and can add you to the post group.",
       });
       await loadPosts();
       await refreshBadges();
     } catch (err) {
-      setToast({ type: "error", message: err.message });
+      setToast({
+        type: "error",
+        message: err instanceof Error ? err.message : "Failed to send request",
+      });
     } finally {
       setSubmittingId(null);
     }
@@ -104,14 +110,14 @@ export default function FeedPage() {
 
   return (
     <div className="space-y-6">
-      {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
           <h1 className="font-display text-3xl sm:text-4xl font-semibold tracking-tight text-[#1F1D1A]">
             Knowledge Date Feed
           </h1>
           <p className="text-sm sm:text-base text-[#6D6458] mt-1">
-            Browse topics people want to explore. Say <span className="font-semibold text-[#1F1D1A]">Count Me In</span> to spark a conversation.
+            Browse topics people want to explore. Say{" "}
+            <span className="font-semibold text-[#1F1D1A]">Count Me In</span> to join the topic group.
           </p>
         </div>
         <Link
@@ -247,7 +253,6 @@ export default function FeedPage() {
                 key={post.id}
                 className="bg-[#FFFDF9] border border-[#E8E1D5] rounded-2xl p-5 sm:p-6 shadow-2xs hover:border-[#D6CCBC] transition-colors"
               >
-                {/* Author Header */}
                 <div className="flex items-start justify-between gap-3 mb-4">
                   <Link
                     to={`/profile/${post.author.id}`}
@@ -281,7 +286,6 @@ export default function FeedPage() {
                   <FormatBadge format={post.format} />
                 </div>
 
-                {/* Topic Content */}
                 <h2 className="font-display text-xl sm:text-2xl font-semibold text-[#1F1D1A] mb-2 leading-snug">
                   {post.title}
                 </h2>
@@ -289,7 +293,6 @@ export default function FeedPage() {
                   {post.description}
                 </p>
 
-                {/* Tags */}
                 {post.tags?.length > 0 && (
                   <div className="flex flex-wrap gap-1.5 mb-4">
                     {post.tags.map((t) => (
@@ -305,7 +308,6 @@ export default function FeedPage() {
                   </div>
                 )}
 
-                {/* Meta Row */}
                 <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-[#6D6458] pb-4 border-b border-[#EFE9DE]">
                   {post.location_or_link && (
                     <span className="inline-flex items-center gap-1.5">
@@ -321,25 +323,40 @@ export default function FeedPage() {
                   )}
                   <span className="inline-flex items-center gap-1.5">
                     <Users className="w-3.5 h-3.5 text-[#9A8F80]" />
-                    {post.request_count === 0
-                      ? "Be the first to say Count Me In"
-                      : `${post.request_count} interested`}
+                    {post.approved_count > 0
+                      ? `${post.approved_count + 1} in group · ${post.request_count} interested`
+                      : post.request_count === 0
+                        ? "Be the first to say Count Me In"
+                        : `${post.request_count} interested`}
                   </span>
                 </div>
 
-                {/* Action Footer */}
                 <div className="pt-4">
                   {isMine ? (
-                    <div className="flex items-center justify-between gap-3">
+                    <div className="flex items-center justify-between gap-3 flex-wrap">
                       <span className="text-xs text-[#7A7164]">
                         This is your Knowledge Date post.
                       </span>
-                      <Link
-                        to="/my-posts"
-                        className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#F4EFE6] hover:bg-[#EAE2D4] text-xs font-semibold text-[#1F1D1A] transition-colors"
-                      >
-                        Review Requests in My Posts →
-                      </Link>
+                      <div className="flex items-center gap-2">
+                        {post.group_conversation_id && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              navigate(`/messages?conversationId=${post.group_conversation_id}`)
+                            }
+                            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#2F5D50] hover:bg-[#254A40] text-white text-xs font-semibold transition-colors"
+                          >
+                            <MessageCircle className="w-3.5 h-3.5" />
+                            Open Group Chat
+                          </button>
+                        )}
+                        <Link
+                          to="/my-posts"
+                          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#F4EFE6] hover:bg-[#EAE2D4] text-xs font-semibold text-[#1F1D1A] transition-colors"
+                        >
+                          Review Requests →
+                        </Link>
+                      </div>
                     </div>
                   ) : myReq ? (
                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -353,7 +370,7 @@ export default function FeedPage() {
                         {myReq.status === "approved" && (
                           <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#EBF3F1] border border-[#CFE3DD] text-[#2F5D50] font-semibold">
                             <CheckCircle2 className="w-3.5 h-3.5" />
-                            Approved! Chat is unlocked
+                            You're in the group!
                           </span>
                         )}
                         {myReq.status === "passed" && (
@@ -372,7 +389,7 @@ export default function FeedPage() {
                           className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl bg-[#2F5D50] hover:bg-[#254A40] text-white text-xs font-semibold transition-colors"
                         >
                           <MessageCircle className="w-3.5 h-3.5" />
-                          Open Message & Plan Date
+                          Open Group Chat & Plan Date
                         </button>
                       )}
                     </div>
@@ -414,7 +431,7 @@ export default function FeedPage() {
                   ) : (
                     <div className="flex items-center justify-between gap-3">
                       <span className="text-xs text-[#7A7164]">
-                        Interested? Send a quick note to unlock chat.
+                        Interested? Send a quick note to join the group.
                       </span>
                       <button
                         type="button"

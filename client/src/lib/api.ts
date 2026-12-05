@@ -1,10 +1,12 @@
-const API_BASE = import.meta.env.VITE_API_URL ? `${import.meta.env.VITE_API_URL}/api` : "/api";
+const API_BASE = import.meta.env.VITE_API_URL
+  ? `${import.meta.env.VITE_API_URL}/api`
+  : "/api";
 
-export function getToken() {
+export function getToken(): string | null {
   return localStorage.getItem("huddle_token");
 }
 
-export function setToken(token) {
+export function setToken(token: string | null): void {
   if (token) {
     localStorage.setItem("huddle_token", token);
   } else {
@@ -12,11 +14,14 @@ export function setToken(token) {
   }
 }
 
-export async function apiFetch(path, options = {}) {
+export async function apiFetch<T = unknown>(
+  path: string,
+  options: RequestInit = {}
+): Promise<T> {
   const token = getToken();
-  const headers = {
+  const headers: Record<string, string> = {
     "Content-Type": "application/json",
-    ...(options.headers || {}),
+    ...(options.headers as Record<string, string> | undefined),
   };
   if (token) {
     headers.Authorization = `Bearer ${token}`;
@@ -27,14 +32,14 @@ export async function apiFetch(path, options = {}) {
     headers,
   });
 
-  const data = await res.json().catch(() => ({}));
+  const data = (await res.json().catch(() => ({}))) as T & { error?: string };
   if (!res.ok) {
     throw new Error(data.error || `Request failed (${res.status})`);
   }
   return data;
 }
 
-export function formatDateTime(isoOrLocal) {
+export function formatDateTime(isoOrLocal?: string | null): string {
   if (!isoOrLocal) return "";
   const d = new Date(isoOrLocal);
   if (Number.isNaN(d.getTime())) return isoOrLocal;
@@ -47,18 +52,19 @@ export function formatDateTime(isoOrLocal) {
   });
 }
 
-export function formatShortTime(ts) {
+export function formatShortTime(ts?: string | Date | null): string {
   if (!ts) return "";
-  // SQLite datetime('now') is UTC "YYYY-MM-DD HH:MM:SS"
-  const normalized = ts.includes("T") ? ts : `${ts.replace(" ", "T")}Z`;
+  const raw = typeof ts === "string" ? ts : ts.toISOString();
+  const normalized = raw.includes("T") ? raw : `${raw.replace(" ", "T")}Z`;
   const d = new Date(normalized);
   if (Number.isNaN(d.getTime())) return "";
   return d.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
 }
 
-export function formatRelativeDate(ts) {
+export function formatRelativeDate(ts?: string | Date | null): string {
   if (!ts) return "";
-  const normalized = ts.includes("T") ? ts : `${ts.replace(" ", "T")}Z`;
+  const raw = typeof ts === "string" ? ts : ts.toISOString();
+  const normalized = raw.includes("T") ? raw : `${raw.replace(" ", "T")}Z`;
   const d = new Date(normalized);
   if (Number.isNaN(d.getTime())) return "";
   const diffMs = Date.now() - d.getTime();

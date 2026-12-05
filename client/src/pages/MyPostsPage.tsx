@@ -11,34 +11,41 @@ import {
   Clock,
   PlusCircle,
   Sparkles,
+  Users,
 } from "lucide-react";
 import { apiFetch, formatDateTime, formatRelativeDate } from "../lib/api";
 import { useAuth } from "../context/AuthContext";
 import Avatar from "../components/Avatar";
 import FormatBadge from "../components/FormatBadge";
+import type { MyPost, OutgoingRequest } from "../types";
 
 export default function MyPostsPage() {
   const { socket, refreshBadges } = useAuth();
   const navigate = useNavigate();
 
-  const [tab, setTab] = useState("hosting");
-  const [myPosts, setMyPosts] = useState([]);
-  const [outgoing, setOutgoing] = useState([]);
+  const [tab, setTab] = useState<"hosting" | "outgoing">("hosting");
+  const [myPosts, setMyPosts] = useState<MyPost[]>([]);
+  const [outgoing, setOutgoing] = useState<OutgoingRequest[]>([]);
   const [loading, setLoading] = useState(true);
-  const [busyKey, setBusyKey] = useState(null);
-  const [feedback, setFeedback] = useState(null);
+  const [busyKey, setBusyKey] = useState<string | null>(null);
+  const [feedback, setFeedback] = useState<{ type: "success" | "error"; message: string } | null>(
+    null
+  );
 
   const loadData = useCallback(async () => {
     setLoading(true);
     try {
       const [mineRes, outRes] = await Promise.all([
-        apiFetch("/posts/mine"),
-        apiFetch("/requests/outgoing"),
+        apiFetch<{ posts: MyPost[] }>("/posts/mine"),
+        apiFetch<{ requests: OutgoingRequest[] }>("/requests/outgoing"),
       ]);
       setMyPosts(mineRes.posts || []);
       setOutgoing(outRes.requests || []);
     } catch (err) {
-      setFeedback({ type: "error", message: err.message });
+      setFeedback({
+        type: "error",
+        message: err instanceof Error ? err.message : "Failed to load data",
+      });
     } finally {
       setLoading(false);
     }
@@ -61,26 +68,32 @@ export default function MyPostsPage() {
     };
   }, [socket, loadData]);
 
-  const handleRespond = async (requestId, action) => {
+  const handleRespond = async (requestId: number, action: "approve" | "pass") => {
     setBusyKey(`req-${requestId}`);
     try {
-      const res = await apiFetch(`/requests/${requestId}/respond`, {
-        method: "PATCH",
-        body: JSON.stringify({ action }),
-      });
+      const res = await apiFetch<{ conversation_id: number | null }>(
+        `/requests/${requestId}/respond`,
+        {
+          method: "PATCH",
+          body: JSON.stringify({ action }),
+        }
+      );
       await loadData();
       await refreshBadges();
       if (action === "approve" && res.conversation_id) {
         navigate(`/messages?conversationId=${res.conversation_id}`);
       }
     } catch (err) {
-      setFeedback({ type: "error", message: err.message });
+      setFeedback({
+        type: "error",
+        message: err instanceof Error ? err.message : "Action failed",
+      });
     } finally {
       setBusyKey(null);
     }
   };
 
-  const handleTogglePostStatus = async (post) => {
+  const handleTogglePostStatus = async (post: MyPost) => {
     const nextStatus = post.status === "open" ? "closed" : "open";
     setBusyKey(`post-${post.id}`);
     try {
@@ -90,20 +103,26 @@ export default function MyPostsPage() {
       });
       await loadData();
     } catch (err) {
-      setFeedback({ type: "error", message: err.message });
+      setFeedback({
+        type: "error",
+        message: err instanceof Error ? err.message : "Failed to update post",
+      });
     } finally {
       setBusyKey(null);
     }
   };
 
-  const handleDeletePost = async (postId) => {
+  const handleDeletePost = async (postId: number) => {
     setBusyKey(`del-${postId}`);
     try {
       await apiFetch(`/posts/${postId}`, { method: "DELETE" });
       await loadData();
       await refreshBadges();
     } catch (err) {
-      setFeedback({ type: "error", message: err.message });
+      setFeedback({
+        type: "error",
+        message: err instanceof Error ? err.message : "Failed to delete post",
+      });
     } finally {
       setBusyKey(null);
     }
@@ -122,7 +141,7 @@ export default function MyPostsPage() {
             My Posts & Requests
           </h1>
           <p className="text-sm sm:text-base text-[#6D6458] mt-1">
-            Approve folks who said Count Me In on your topics, or check the requests you sent.
+            Approve folks into your post's shared group chat, or check the requests you sent.
           </p>
         </div>
         <Link
@@ -143,20 +162,9 @@ export default function MyPostsPage() {
           }`}
         >
           <span>{feedback.message}</span>
-          <div className="flex items-center gap-2">
-            {feedback.conversationId && (
-              <button
-                type="button"
-                onClick={() => navigate(`/messages?conversationId=${feedback.conversationId}`)}
-                className="px-3 py-1 rounded-lg bg-[#2F5D50] text-white text-xs font-semibold"
-              >
-                Go to Chat →
-              </button>
-            )}
-            <button onClick={() => setFeedback(null)} className="p-1 opacity-70 hover:opacity-100">
-              <X className="w-4 h-4" />
-            </button>
-          </div>
+          <button onClick={() => setFeedback(null)} className="p-1 opacity-70 hover:opacity-100">
+            <X className="w-4 h-4" />
+          </button>
         </div>
       )}
 
@@ -218,13 +226,13 @@ export default function MyPostsPage() {
             {myPosts.map((post) => {
               const requests = post.requests || [];
               const pendingCount = requests.filter((r) => r.status === "pending").length;
+              const approvedCount = requests.filter((r) => r.status === "approved").length;
 
               return (
                 <section
                   key={post.id}
                   className="bg-[#FFFDF9] border border-[#E8E1D5] rounded-2xl overflow-hidden shadow-2xs"
                 >
-                  {/* Post Summary Header */}
                   <div className="p-5 sm:p-6 border-b border-[#EFE9DE]">
                     <div className="flex flex-wrap items-start justify-between gap-3 mb-2">
                       <div className="flex items-center gap-2 flex-wrap">
@@ -238,12 +246,30 @@ export default function MyPostsPage() {
                         >
                           {post.status === "open" ? "Open in Feed" : "Closed"}
                         </span>
+                        {approvedCount > 0 && (
+                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-[#F3EDE3] text-[#4A433A]">
+                            <Users className="w-3 h-3" />
+                            {approvedCount + 1} in group
+                          </span>
+                        )}
                         <span className="text-xs text-[#8C8275]">
                           Posted {formatRelativeDate(post.created_at)}
                         </span>
                       </div>
 
                       <div className="flex items-center gap-2">
+                        {post.group_conversation_id && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              navigate(`/messages?conversationId=${post.group_conversation_id}`)
+                            }
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#1F1D1A] text-white text-xs font-semibold hover:bg-[#34302A]"
+                          >
+                            <MessageCircle className="w-3.5 h-3.5" />
+                            Open Group Chat
+                          </button>
+                        )}
                         <button
                           type="button"
                           disabled={busyKey === `post-${post.id}`}
@@ -276,9 +302,14 @@ export default function MyPostsPage() {
                       {post.title}
                     </h2>
                     <p className="text-sm text-[#574F45] line-clamp-2">{post.description}</p>
+                    {post.date_status === "confirmed" && post.date_scheduled_at && (
+                      <p className="inline-flex items-center gap-1.5 mt-2 text-xs font-semibold text-[#2F5D50]">
+                        <CalendarCheck className="w-3.5 h-3.5" />
+                        Group Knowledge Date set: {formatDateTime(post.date_scheduled_at)}
+                      </p>
+                    )}
                   </div>
 
-                  {/* Incoming Requests List */}
                   <div className="bg-[#FAF7F2]/60 p-5 sm:p-6">
                     <div className="flex items-center justify-between mb-3">
                       <h3 className="text-xs font-semibold uppercase tracking-wider text-[#6D6458]">
@@ -368,35 +399,22 @@ export default function MyPostsPage() {
                                     className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#2F5D50] hover:bg-[#254A40] text-white text-xs font-semibold shadow-xs transition-colors"
                                   >
                                     <Check className="w-3.5 h-3.5" />
-                                    Approve & Open Chat
+                                    {approvedCount > 0 ? "Approve into Group" : "Approve & Open Group"}
                                   </button>
                                 </>
                               )}
 
                               {req.status === "approved" && (
-                                <div className="flex flex-col items-end gap-1.5">
-                                  <button
-                                    type="button"
-                                    onClick={() =>
-                                      navigate(`/messages?conversationId=${req.conversation_id}`)
-                                    }
-                                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#1F1D1A] hover:bg-[#34302A] text-white text-xs font-semibold transition-colors"
-                                  >
-                                    <MessageCircle className="w-3.5 h-3.5" />
-                                    Open Message →
-                                  </button>
-                                  {req.date_status === "confirmed" && (
-                                    <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#2F5D50]">
-                                      <CalendarCheck className="w-3 h-3" />
-                                      Date set: {formatDateTime(req.date_scheduled_at)}
-                                    </span>
-                                  )}
-                                  {req.date_status === "proposed" && (
-                                    <span className="text-[11px] font-medium text-[#9A6715]">
-                                      Date proposal pending in chat
-                                    </span>
-                                  )}
-                                </div>
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    navigate(`/messages?conversationId=${req.conversation_id}`)
+                                  }
+                                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#1F1D1A] hover:bg-[#34302A] text-white text-xs font-semibold transition-colors"
+                                >
+                                  <MessageCircle className="w-3.5 h-3.5" />
+                                  Open Group Chat →
+                                </button>
                               )}
 
                               {req.status === "passed" && (
@@ -446,7 +464,7 @@ export default function MyPostsPage() {
                   )}
                   {req.status === "approved" && (
                     <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-[#EBF3F1] text-[#2F5D50] border border-[#CFE3DD]">
-                      <Check className="w-3 h-3" /> Approved
+                      <Check className="w-3 h-3" /> Approved in Group ({req.group_member_count})
                     </span>
                   )}
                   {req.status === "passed" && (
@@ -489,9 +507,9 @@ export default function MyPostsPage() {
                     className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#2F5D50] hover:bg-[#254A40] text-white text-xs font-semibold shadow-xs transition-colors"
                   >
                     <MessageCircle className="w-4 h-4" />
-                    Open Chat & Plan Date
+                    Open Group Chat
                   </button>
-                  {req.date_status === "confirmed" && (
+                  {req.date_status === "confirmed" && req.date_scheduled_at && (
                     <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#2F5D50]">
                       <CalendarCheck className="w-3.5 h-3.5" />
                       Confirmed: {formatDateTime(req.date_scheduled_at)}
