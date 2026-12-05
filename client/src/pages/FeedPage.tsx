@@ -112,12 +112,17 @@ export default function FeedPage() {
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
-          <h1 className="font-display text-3xl sm:text-4xl font-semibold tracking-tight text-[#1F1D1A]">
-            Knowledge Date Feed
+          <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[#C85A3A] mb-1.5">
+            Curated Peer Exchange
+          </p>
+          <h1 className="font-display text-3xl sm:text-4xl font-semibold tracking-[-0.025em] text-[#1F1D1A] leading-tight">
+            Where curious professionals{" "}
+            <span className="italic font-medium text-[#C85A3A]">huddle</span> over real craft.
           </h1>
-          <p className="text-sm sm:text-base text-[#6D6458] mt-1">
-            Browse topics people want to explore. Say{" "}
-            <span className="font-semibold text-[#1F1D1A]">Count Me In</span> to join the topic group.
+          <p className="text-sm sm:text-[15px] text-[#6D6458] mt-1.5 max-w-2xl">
+            Focused, topic-led conversations with practitioners—say{" "}
+            <span className="font-semibold text-[#1F1D1A]">Count Me In</span> to join a table and
+            exchange ideas.
           </p>
         </div>
         <Link
