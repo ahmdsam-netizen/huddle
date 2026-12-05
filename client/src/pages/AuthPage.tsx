@@ -64,9 +64,9 @@ export default function AuthPage() {
             Curious minds meet over <span className="text-[#E89275]">Knowledge Dates</span>.
           </h1>
           <p className="text-[#C7BEB0] text-base sm:text-lg leading-relaxed max-w-lg mb-10">
-            Post a topic you want to explore or share. Folks who resonate say{" "}
+            Start a Huddle around a topic you want to explore or share. Folks who resonate say{" "}
             <span className="text-[#FAF7F2] font-medium">“Count Me In”</span>. Approve who you vibe
-            with, gather everyone in the post group, and lock in a coffee or video date.
+            with, gather everyone in the Huddle group, and lock in a coffee or video date.
           </p>
 
           <div className="space-y-4 max-w-md">
@@ -88,7 +88,7 @@ export default function AuthPage() {
               <div>
                 <p className="font-medium text-sm">Approved joiners share the same group</p>
                 <p className="text-xs text-[#A39A8E]">
-                  Host approves interested folks into the post's group chat.
+                  Host approves interested folks into the Huddle's group chat.
                 </p>
               </div>
             </div>

@@ -2,17 +2,164 @@ import "dotenv/config";
 import bcrypt from "bcryptjs";
 import { initDb, query, withTransaction } from "./db.js";
 
+const DEMO_BACKGROUNDS: Record<
+  string,
+  { work: unknown[]; education: unknown[]; achievements: unknown[] }
+> = {
+  "aarav@huddle.local": {
+    work: [
+      {
+        id: "w-aarav-1",
+        role: "Staff Backend Engineer",
+        organization: "PulseGrid Systems",
+        period: "2023 – Present",
+        description: "Leading distributed rate limiting and multi-region API gateway reliability.",
+      },
+      {
+        id: "w-aarav-2",
+        role: "Software Engineer",
+        organization: "KitePay",
+        period: "2020 – 2023",
+        description: "Built Go microservices and PostgreSQL ledger pipelines.",
+      },
+    ],
+    education: [
+      {
+        id: "e-aarav-1",
+        degree: "B.Tech in Computer Science",
+        institution: "NIT Surathkal",
+        period: "2016 – 2020",
+        details: "Distributed systems lab & campus robotics lead.",
+      },
+    ],
+    achievements: [
+      {
+        id: "a-aarav-1",
+        kind: "Project",
+        title: "Open-source Redis Token Bucket Library (2.1k stars)",
+        context: "GitHub",
+        year: "2025",
+      },
+      {
+        id: "a-aarav-2",
+        kind: "Talk",
+        title: "Speaker: Graceful Degradation at Scale",
+        context: "GopherCon India",
+        year: "2024",
+      },
+    ],
+  },
+  "maya@huddle.local": {
+    work: [
+      {
+        id: "w-maya-1",
+        role: "Lead UX Researcher",
+        organization: "Northstar Studio",
+        period: "2022 – Present",
+        description: "Running generative discovery and product clarity sprints for B2B tools.",
+      },
+    ],
+    education: [
+      {
+        id: "e-maya-1",
+        degree: "M.Des in Human-Computer Interaction",
+        institution: "California College of the Arts",
+        period: "2018 – 2020",
+      },
+    ],
+    achievements: [
+      {
+        id: "a-maya-1",
+        kind: "Award",
+        title: "Core77 Design Award Honoree — Research Tools",
+        context: "Core77",
+        year: "2024",
+      },
+    ],
+  },
+  "samira@huddle.local": {
+    work: [
+      {
+        id: "w-samira-1",
+        role: "Founder & Applied AI Engineer",
+        organization: "EvalCraft",
+        period: "2024 – Present",
+        description: "Building lightweight eval harnesses for production LLM agents.",
+      },
+    ],
+    education: [
+      {
+        id: "e-samira-1",
+        degree: "MSc in Machine Learning",
+        institution: "University College London",
+        period: "2019 – 2020",
+      },
+    ],
+    achievements: [
+      {
+        id: "a-samira-1",
+        kind: "Achievement",
+        title: "Grew bootstrapped AI devtool to 5,000+ daily users",
+        context: "EvalCraft",
+        year: "2026",
+      },
+    ],
+  },
+  "leo@huddle.local": {
+    work: [
+      {
+        id: "w-leo-1",
+        role: "Principal Frontend Architect",
+        organization: "Looma Interactive",
+        period: "2021 – Present",
+        description: "Design systems, spring physics motion, and accessible web graphics.",
+      },
+    ],
+    education: [
+      {
+        id: "e-leo-1",
+        degree: "B.S. in Computer Science & Music",
+        institution: "NYU",
+        period: "2015 – 2019",
+      },
+    ],
+    achievements: [
+      {
+        id: "a-leo-1",
+        kind: "Certification",
+        title: "IAAP Web Accessibility Specialist (WAS)",
+        context: "IAAP",
+        year: "2023",
+      },
+    ],
+  },
+};
+
 export async function seedIfEmpty(): Promise<void> {
   await initDb();
   const { rows } = await query<{ count: number }>("SELECT COUNT(*)::int AS count FROM users");
-  if (rows[0].count > 0) return;
+  if (rows[0].count > 0) {
+    // Backfill demo personas if upgrading an existing DB that didn't have background columns yet
+    for (const [email, bg] of Object.entries(DEMO_BACKGROUNDS)) {
+      await query(
+        `UPDATE users
+         SET work_experience = $1::jsonb, education = $2::jsonb, achievements = $3::jsonb
+         WHERE email = $4
+           AND work_experience = '[]'::jsonb
+           AND education = '[]'::jsonb
+           AND achievements = '[]'::jsonb`,
+        [JSON.stringify(bg.work), JSON.stringify(bg.education), JSON.stringify(bg.achievements), email]
+      );
+    }
+    return;
+  }
 
   const passwordHash = bcrypt.hashSync("password123", 10);
 
   await withTransaction(async (client) => {
     const insertUser = `
-      INSERT INTO users (name, email, password_hash, avatar_color, headline, bio, can_share, want_to_learn, location)
-      VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, $8::jsonb, $9)
+      INSERT INTO users (name, email, password_hash, avatar_color, headline, bio, can_share, want_to_learn, work_experience, education, achievements, location)
+      VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, $8::jsonb, $9::jsonb, $10::jsonb, $11::jsonb, $12)
       RETURNING id
     `;
 
@@ -26,6 +173,9 @@ export async function seedIfEmpty(): Promise<void> {
         "Love sketching architecture diagrams over filter coffee. Always happy to trade backend war stories or learn something completely outside tech.",
         JSON.stringify(["System Design", "Go", "PostgreSQL", "API Craft"]),
         JSON.stringify(["Visual Design", "Rust", "Pottery"]),
+        JSON.stringify(DEMO_BACKGROUNDS["aarav@huddle.local"].work),
+        JSON.stringify(DEMO_BACKGROUNDS["aarav@huddle.local"].education),
+        JSON.stringify(DEMO_BACKGROUNDS["aarav@huddle.local"].achievements),
         "Bengaluru",
       ])
     ).rows[0].id;
@@ -40,6 +190,9 @@ export async function seedIfEmpty(): Promise<void> {
         "I spend my days figuring out why users click what they click. Looking for curious folks to swap frameworks, book recs, and coffee chats.",
         JSON.stringify(["User Interviews", "Design Systems", "Product Strategy", "Figma"]),
         JSON.stringify(["LLM Evals", "TypeScript", "Specialty Coffee"]),
+        JSON.stringify(DEMO_BACKGROUNDS["maya@huddle.local"].work),
+        JSON.stringify(DEMO_BACKGROUNDS["maya@huddle.local"].education),
+        JSON.stringify(DEMO_BACKGROUNDS["maya@huddle.local"].achievements),
         "San Francisco / Remote",
       ])
     ).rows[0].id;
@@ -54,6 +207,9 @@ export async function seedIfEmpty(): Promise<void> {
         "Shipping small AI tools from scratch. Let's nerd out about prompts, evals, pricing, or how to keep side projects fun.",
         JSON.stringify(["AI Agents", "Prompt Evals", "Bootstrapping", "Python"]),
         JSON.stringify(["System Design", "Audio Editing", "Public Speaking"]),
+        JSON.stringify(DEMO_BACKGROUNDS["samira@huddle.local"].work),
+        JSON.stringify(DEMO_BACKGROUNDS["samira@huddle.local"].education),
+        JSON.stringify(DEMO_BACKGROUNDS["samira@huddle.local"].achievements),
         "London / Remote",
       ])
     ).rows[0].id;
@@ -68,6 +224,9 @@ export async function seedIfEmpty(): Promise<void> {
         "Obsessed with tactile interfaces, React internals, and smooth animations. Down for virtual pair-jams or local coffee.",
         JSON.stringify(["React Internals", "CSS Motion", "Accessibility", "Jazz Harmony"]),
         JSON.stringify(["User Interviews", "Pricing", "Sourdough"]),
+        JSON.stringify(DEMO_BACKGROUNDS["leo@huddle.local"].work),
+        JSON.stringify(DEMO_BACKGROUNDS["leo@huddle.local"].education),
+        JSON.stringify(DEMO_BACKGROUNDS["leo@huddle.local"].achievements),
         "New York / Remote",
       ])
     ).rows[0].id;

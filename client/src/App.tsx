@@ -51,6 +51,8 @@ export default function App() {
           >
             <Route path="/" element={<Navigate to="/feed" replace />} />
             <Route path="/feed" element={<FeedPage />} />
+            <Route path="/my-huddles" element={<MyPostsPage />} />
+            <Route path="/start-huddle" element={<AddPostPage />} />
             <Route path="/my-posts" element={<MyPostsPage />} />
             <Route path="/add-post" element={<AddPostPage />} />
             <Route path="/messages" element={<MessagesPage />} />

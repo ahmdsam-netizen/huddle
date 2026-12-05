@@ -94,7 +94,7 @@ export default function FeedPage() {
       setNoteText("");
       setToast({
         type: "success",
-        message: "Sent! The host will review your intro note and can add you to the post group.",
+        message: "Sent! The host will review your intro note and can add you to the Huddle group.",
       });
       await loadPosts();
       await refreshBadges();
@@ -121,11 +121,11 @@ export default function FeedPage() {
           </p>
         </div>
         <Link
-          to="/add-post"
+          to="/start-huddle"
           className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[#C85A3A] hover:bg-[#B24D30] text-white text-sm font-semibold shadow-xs transition-colors shrink-0"
         >
           <PlusCircle className="w-4 h-4" />
-          Host a Topic
+          Start a Huddle
         </Link>
       </div>
 
@@ -225,7 +225,7 @@ export default function FeedPage() {
       ) : posts.length === 0 ? (
         <div className="bg-[#FFFDF9] border border-[#E8E1D5] rounded-2xl p-10 text-center">
           <Sparkles className="w-8 h-8 text-[#C85A3A] mx-auto mb-3" />
-          <h3 className="font-display text-xl font-semibold mb-1">No matching Knowledge Dates yet</h3>
+          <h3 className="font-display text-xl font-semibold mb-1">No matching Huddles yet</h3>
           <p className="text-sm text-[#6D6458] mb-5">
             Try clearing your filters or be the first to host a conversation on this topic.
           </p>
@@ -335,7 +335,7 @@ export default function FeedPage() {
                   {isMine ? (
                     <div className="flex items-center justify-between gap-3 flex-wrap">
                       <span className="text-xs text-[#7A7164]">
-                        This is your Knowledge Date post.
+                        This is your Huddle.
                       </span>
                       <div className="flex items-center gap-2">
                         {post.group_conversation_id && (
@@ -351,10 +351,10 @@ export default function FeedPage() {
                           </button>
                         )}
                         <Link
-                          to="/my-posts"
+                          to="/my-huddles"
                           className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#F4EFE6] hover:bg-[#EAE2D4] text-xs font-semibold text-[#1F1D1A] transition-colors"
                         >
-                          Review Requests →
+                          Manage in My Huddles →
                         </Link>
                       </div>
                     </div>
