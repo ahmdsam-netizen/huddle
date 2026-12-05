@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import { Plus, X, Sparkles, Clock, MapPin, Send } from "lucide-react";
-import { apiFetch } from "../lib/api";
+import { apiFetch, formatAvailability } from "../lib/api";
 import { useAuth } from "../context/AuthContext";
 import Avatar from "../components/Avatar";
 import FormatBadge from "../components/FormatBadge";
@@ -50,6 +50,10 @@ export default function AddPostPage() {
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     setError("");
+    if (!availability.trim()) {
+      setError("Please choose your preferred date and time for this Huddle.");
+      return;
+    }
     setSubmitting(true);
     try {
       await apiFetch("/posts", {
@@ -166,13 +170,13 @@ export default function AddPostPage() {
 
             <div>
               <label className="block text-xs font-semibold uppercase tracking-wider text-[#6D6458] mb-1.5">
-                Preferred Timing
+                Preferred Date &amp; Time *
               </label>
               <input
-                type="text"
+                type="datetime-local"
+                required
                 value={availability}
                 onChange={(e) => setAvailability(e.target.value)}
-                placeholder="e.g. Weekday evenings or Sat AM"
                 className="w-full px-3.5 py-2.5 rounded-xl border border-[#DED6C8] bg-white text-sm focus:outline-none focus:ring-2 focus:ring-[#C85A3A]/30"
               />
             </div>
@@ -308,7 +312,9 @@ export default function AddPostPage() {
               </span>
               <span className="inline-flex items-center gap-1.5">
                 <Clock className="w-3.5 h-3.5 text-[#9A8F80]" />
-                {availability.trim() || "Flexible timing"}
+                {availability.trim()
+                  ? formatAvailability(availability)
+                  : "Select preferred date & time"}
               </span>
             </div>
 

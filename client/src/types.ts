@@ -149,6 +149,20 @@ export interface DateProposalMetadata {
   notes?: string;
   status?: KnowledgeDateStatus;
   proposer_name?: string;
+  event?: string;
+  joined_user_id?: number;
+  joined_user_name?: string;
+}
+
+export interface DateVoteSummary {
+  up_count: number;
+  down_count: number;
+  my_vote: "up" | "down" | null;
+  voters: Array<{
+    id: number;
+    name: string;
+    vote: "up" | "down";
+  }>;
 }
 
 export interface Message {
@@ -179,6 +193,7 @@ export interface KnowledgeDate {
   status: KnowledgeDateStatus;
   created_at: string;
   updated_at: string;
+  votes?: DateVoteSummary;
 }
 
 export interface ConversationSummary {
@@ -191,6 +206,7 @@ export interface ConversationSummary {
     title: string;
     format: PostFormat;
     tags: string[];
+    availability?: string;
   };
   members: GroupMember[];
   member_count: number;
@@ -198,6 +214,8 @@ export interface ConversationSummary {
   last_message_sender_name: string | null;
   last_message_type: MessageType;
   last_message_at: string;
+  unseen_count: number;
+  has_unseen: boolean;
   active_date: {
     id: number;
     status: KnowledgeDateStatus;
@@ -226,4 +244,44 @@ export interface ConversationDetail {
 export interface KnowledgeDateSummary extends KnowledgeDate {
   post_title: string;
   members: GroupMember[];
+}
+
+export interface ProfileHostedPost extends Post {
+  participant_count: number;
+  date_status: KnowledgeDateStatus | null;
+  conversation_id: number | null;
+}
+
+export interface ProfileParticipatedPost extends Post {
+  participant_count: number;
+  date_status: KnowledgeDateStatus | null;
+  conversation_id: number;
+  host: UserSummary;
+}
+
+export interface FeedbackItem {
+  id: number;
+  recipient_id: number;
+  reviewer_id: number;
+  post_id: number | null;
+  post_title: string | null;
+  rating: number;
+  highlight_tag: string;
+  comment: string;
+  created_at: string;
+  reviewer: {
+    id: number;
+    name: string;
+    headline: string;
+    avatar_color: string;
+  };
+}
+
+export interface ProfileStats {
+  confirmed_dates: number;
+  total_posts: number;
+  open_posts: number;
+  participated_count: number;
+  avg_rating: number | null;
+  feedback_count: number;
 }

@@ -52,6 +52,14 @@ export function formatDateTime(isoOrLocal?: string | null): string {
   });
 }
 
+export function formatAvailability(val?: string | null): string {
+  if (!val) return "";
+  if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(val.trim())) {
+    return formatDateTime(val.trim());
+  }
+  return val;
+}
+
 export function formatShortTime(ts?: string | Date | null): string {
   if (!ts) return "";
   const raw = typeof ts === "string" ? ts : ts.toISOString();

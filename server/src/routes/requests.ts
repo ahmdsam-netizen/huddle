@@ -162,10 +162,18 @@ router.patch("/requests/:id/respond", requireAuth, async (req: Request, res: Res
     }
 
     const { rows } = await query(
-      `SELECT hr.*, p.author_id, p.title AS post_title, u.name AS requester_name
+      `SELECT hr.*,
+              p.author_id,
+              p.title AS post_title,
+              p.format AS post_format,
+              p.location_or_link AS post_location_or_link,
+              p.availability AS post_availability,
+              u.name AS requester_name,
+              h.name AS host_name
        FROM huddle_requests hr
        JOIN posts p ON p.id = hr.post_id
        JOIN users u ON u.id = hr.requester_id
+       JOIN users h ON h.id = p.author_id
        WHERE hr.id = $1`,
       [requestId]
     );
@@ -204,35 +212,82 @@ router.patch("/requests/:id/respond", requireAuth, async (req: Request, res: Res
 
         // Ensure host is a member
         await client.query(
-          `INSERT INTO conversation_members (conversation_id, user_id, role)
-           VALUES ($1, $2, 'host')
+          `INSERT INTO conversation_members (conversation_id, user_id, role, joined_message_id, last_read_message_id)
+           VALUES ($1, $2, 'host', 0, 0)
            ON CONFLICT (conversation_id, user_id) DO NOTHING`,
           [conversationId, row.author_id]
         );
 
-        // Add the approved requester to the same post group
+        // If this group doesn't have a Knowledge Date yet and the host provided a preferred date/time, seed it as the host's proposed timing for members to vote on
+        const existingDateRes = await client.query<{ id: number }>(
+          "SELECT id FROM knowledge_dates WHERE conversation_id = $1 LIMIT 1",
+          [conversationId]
+        );
+        const preferredRaw = String(row.post_availability || "").trim();
+        if (existingDateRes.rows.length === 0 && preferredRaw) {
+          const dateFormat = row.post_format === "in-person" ? "in-person" : "virtual";
+          const place = String(row.post_location_or_link || "").trim();
+          const kdRes = await client.query<{ id: number }>(
+            `INSERT INTO knowledge_dates (conversation_id, post_id, proposer_id, scheduled_at, format, place_or_link, notes, status)
+             VALUES ($1, $2, $3, $4, $5, $6, '', 'proposed')
+             RETURNING id`,
+            [conversationId, row.post_id, row.author_id, preferredRaw, dateFormat, place]
+          );
+          await client.query(
+            `INSERT INTO messages (conversation_id, sender_id, content, type, metadata)
+             VALUES ($1, $2, 'Host set the preferred Knowledge Date', 'date_proposal', $3::jsonb)`,
+            [
+              conversationId,
+              row.author_id,
+              JSON.stringify({
+                date_id: Number(kdRes.rows[0].id),
+                scheduled_at: preferredRaw,
+                format: dateFormat,
+                place_or_link: place,
+                notes: "",
+                status: "proposed",
+                proposer_name: String(row.host_name || "Host"),
+              }),
+            ]
+          );
+        }
+
+        // Record current max message ID so newly approved members cannot access previous chat
+        const maxMsgRes = await client.query<{ max_id: number }>(
+          "SELECT COALESCE(MAX(id), 0)::int AS max_id FROM messages WHERE conversation_id = $1",
+          [conversationId]
+        );
+        const cutoffMsgId = Number(maxMsgRes.rows[0]?.max_id || 0);
+
+        // Add the approved requester to the same post group with cutoff at cutoffMsgId
         const memberInsert = await client.query<{ id: number }>(
-          `INSERT INTO conversation_members (conversation_id, user_id, role)
-           VALUES ($1, $2, 'member')
+          `INSERT INTO conversation_members (conversation_id, user_id, role, joined_message_id, last_read_message_id)
+           VALUES ($1, $2, 'member', $3, $3)
            ON CONFLICT (conversation_id, user_id) DO NOTHING
            RETURNING id`,
-          [conversationId, row.requester_id]
+          [conversationId, row.requester_id, cutoffMsgId]
         );
 
         if (memberInsert.rows.length > 0) {
+          const joinMetadata = {
+            event: "member_joined",
+            joined_user_id: Number(row.requester_id),
+            joined_user_name: String(row.requester_name),
+          };
           const msgRes = await client.query(
             `INSERT INTO messages (conversation_id, sender_id, content, type, metadata)
-             VALUES ($1, NULL, $2, 'system', '{}'::jsonb)
+             VALUES ($1, NULL, $2, 'system', $3::jsonb)
              RETURNING *`,
             [
               conversationId,
-              `${row.requester_name} joined the huddle group! Say hello and plan your Knowledge Date.`,
+              `${row.requester_name} has joined this Huddle.`,
+              JSON.stringify(joinMetadata),
             ]
           );
           joinSystemMsg = {
             ...msgRes.rows[0],
             sender: null,
-            metadata: {},
+            metadata: joinMetadata,
           };
         }
 

@@ -85,6 +85,9 @@ export interface DateProposalMetadata {
   notes?: string;
   status?: KnowledgeDateStatus;
   proposer_name?: string;
+  event?: string;
+  joined_user_id?: number;
+  joined_user_name?: string;
 }
 
 export interface Message {
@@ -114,6 +117,24 @@ export interface KnowledgeDate {
   status: KnowledgeDateStatus;
   created_at: Date | string;
   updated_at: Date | string;
+}
+
+export interface HuddleFeedback {
+  id: number;
+  recipient_id: number;
+  reviewer_id: number;
+  post_id: number | null;
+  post_title: string | null;
+  rating: number;
+  highlight_tag: string;
+  comment: string;
+  created_at: Date | string;
+  reviewer: {
+    id: number;
+    name: string;
+    headline: string;
+    avatar_color: string;
+  };
 }
 
 declare global {

@@ -1,7 +1,14 @@
 import express, { type Request, type Response } from "express";
+import type { QueryResultRow } from "pg";
 import { formatPost, formatUser, query, safeJsonParse } from "../db.js";
 import { optionalAuth, requireAuth } from "../middleware/auth.js";
-import type { AchievementItem, AchievementKind, EducationItem, WorkItem } from "../types.js";
+import type {
+  AchievementItem,
+  AchievementKind,
+  EducationItem,
+  HuddleFeedback,
+  WorkItem,
+} from "../types.js";
 
 const router = express.Router();
 
@@ -194,6 +201,26 @@ router.put("/me", requireAuth, async (req: Request, res: Response) => {
   }
 });
 
+function formatFeedbackRow(row: QueryResultRow): HuddleFeedback {
+  return {
+    id: Number(row.id),
+    recipient_id: Number(row.recipient_id),
+    reviewer_id: Number(row.reviewer_id),
+    post_id: row.post_id ? Number(row.post_id) : null,
+    post_title: row.post_title ? String(row.post_title) : null,
+    rating: Number(row.rating),
+    highlight_tag: String(row.highlight_tag || ""),
+    comment: String(row.comment),
+    created_at: row.created_at as Date | string,
+    reviewer: {
+      id: Number(row.reviewer_id),
+      name: String(row.reviewer_name),
+      headline: String(row.reviewer_headline || ""),
+      avatar_color: String(row.reviewer_avatar_color || "#C85A3A"),
+    },
+  };
+}
+
 // Public profile by ID
 router.get("/:id", optionalAuth, async (req: Request, res: Response) => {
   try {
@@ -210,8 +237,50 @@ router.get("/:id", optionalAuth, async (req: Request, res: Response) => {
     }
 
     const user = formatUser(userRows[0]);
-    const { rows: postRows } = await query(
-      "SELECT * FROM posts WHERE author_id = $1 AND status = 'open' ORDER BY created_at DESC",
+
+    const { rows: hostedRows } = await query(
+      `SELECT p.*,
+              c.id AS conversation_id,
+              COALESCE((
+                SELECT COUNT(*)::int
+                FROM conversation_members cm
+                WHERE cm.conversation_id = c.id AND cm.role = 'member'
+              ), 0) AS participant_count,
+              (
+                SELECT kd.status FROM knowledge_dates kd
+                WHERE kd.conversation_id = c.id
+                ORDER BY kd.id DESC LIMIT 1
+              ) AS date_status
+       FROM posts p
+       LEFT JOIN conversations c ON c.post_id = p.id
+       WHERE p.author_id = $1
+       ORDER BY CASE p.status WHEN 'open' THEN 0 WHEN 'matched' THEN 1 ELSE 2 END, p.created_at DESC, p.id DESC`,
+      [userId]
+    );
+
+    const { rows: participatedRows } = await query(
+      `SELECT p.*,
+              c.id AS conversation_id,
+              COALESCE((
+                SELECT COUNT(*)::int
+                FROM conversation_members cm2
+                WHERE cm2.conversation_id = c.id AND cm2.role = 'member'
+              ), 0) AS participant_count,
+              (
+                SELECT kd.status FROM knowledge_dates kd
+                WHERE kd.conversation_id = c.id
+                ORDER BY kd.id DESC LIMIT 1
+              ) AS date_status,
+              h.id AS host_id,
+              h.name AS host_name,
+              h.headline AS host_headline,
+              h.avatar_color AS host_avatar_color
+       FROM conversation_members cm
+       JOIN conversations c ON c.id = cm.conversation_id
+       JOIN posts p ON p.id = c.post_id
+       JOIN users h ON h.id = p.author_id
+       WHERE cm.user_id = $1 AND cm.role = 'member'
+       ORDER BY cm.joined_at DESC, p.created_at DESC`,
       [userId]
     );
 
@@ -223,22 +292,182 @@ router.get("/:id", optionalAuth, async (req: Request, res: Response) => {
       [userId]
     );
 
-    const { rows: totalPostsRows } = await query<{ count: number }>(
-      "SELECT COUNT(*)::int AS count FROM posts WHERE author_id = $1",
+    const { rows: feedbackRows } = await query(
+      `SELECT hf.*,
+              p.title AS post_title,
+              rev.name AS reviewer_name,
+              rev.headline AS reviewer_headline,
+              rev.avatar_color AS reviewer_avatar_color
+       FROM huddle_feedback hf
+       JOIN users rev ON rev.id = hf.reviewer_id
+       LEFT JOIN posts p ON p.id = hf.post_id
+       WHERE hf.recipient_id = $1
+       ORDER BY hf.created_at DESC, hf.id DESC`,
       [userId]
     );
+
+    const hosted_posts = hostedRows.map((r) => ({
+      ...formatPost(r)!,
+      conversation_id: r.conversation_id ? Number(r.conversation_id) : null,
+      participant_count: Number(r.participant_count || 0),
+      date_status: r.date_status ? String(r.date_status) : null,
+    }));
+
+    const participated_posts = participatedRows.map((r) => ({
+      ...formatPost(r)!,
+      conversation_id: Number(r.conversation_id),
+      participant_count: Number(r.participant_count || 0),
+      date_status: r.date_status ? String(r.date_status) : null,
+      host: {
+        id: Number(r.host_id),
+        name: String(r.host_name),
+        headline: String(r.host_headline || ""),
+        avatar_color: String(r.host_avatar_color || "#C85A3A"),
+      },
+    }));
+
+    const feedback = feedbackRows.map(formatFeedbackRow);
+    const openPosts = hosted_posts.filter((p) => p.status === "open");
+    const avgRating =
+      feedback.length > 0
+        ? Number((feedback.reduce((sum, f) => sum + f.rating, 0) / feedback.length).toFixed(1))
+        : null;
 
     res.json({
       user,
       stats: {
         confirmed_dates: confirmedRows[0].count,
-        total_posts: totalPostsRows[0].count,
+        total_posts: hosted_posts.length,
+        open_posts: openPosts.length,
+        participated_count: participated_posts.length,
+        avg_rating: avgRating,
+        feedback_count: feedback.length,
       },
-      posts: postRows.map((r) => formatPost(r)).filter(Boolean),
+      posts: openPosts,
+      hosted_posts,
+      participated_posts,
+      feedback,
     });
   } catch (err) {
     console.error("Get profile error:", err);
     res.status(500).json({ error: "Failed to fetch profile." });
+  }
+});
+
+// Leave feedback on a user's past Huddle / idea
+router.post("/:id/feedback", requireAuth, async (req: Request, res: Response) => {
+  try {
+    const recipientId = Number(req.params.id);
+    const reviewerId = req.user!.id;
+    if (!Number.isInteger(recipientId)) {
+      res.status(400).json({ error: "Invalid user ID." });
+      return;
+    }
+    if (recipientId === reviewerId) {
+      res.status(400).json({ error: "You cannot leave feedback on your own profile." });
+      return;
+    }
+
+    const { rows: recipientRows } = await query("SELECT id FROM users WHERE id = $1", [recipientId]);
+    if (!recipientRows[0]) {
+      res.status(404).json({ error: "User not found." });
+      return;
+    }
+
+    const { post_id, rating = 5, highlight_tag = "", comment } = (req.body || {}) as {
+      post_id?: number | string | null;
+      rating?: number | string;
+      highlight_tag?: string;
+      comment?: string;
+    };
+
+    const parsedRating = Number(rating);
+    const numericRating =
+      Number.isInteger(parsedRating) && parsedRating >= 1 && parsedRating <= 5 ? parsedRating : 5;
+
+    const cleanComment = typeof comment === "string" ? comment.trim() : "";
+    if (!cleanComment) {
+      res.status(400).json({ error: "Please share a short note about how they performed." });
+      return;
+    }
+
+    let resolvedPostId: number | null = null;
+    let resolvedPostTitle: string | null = null;
+    if (post_id !== undefined && post_id !== null && String(post_id).trim() !== "") {
+      const pid = Number(post_id);
+      if (!Number.isInteger(pid)) {
+        res.status(400).json({ error: "Invalid Huddle post selection." });
+        return;
+      }
+      const { rows: postRows } = await query(
+        `SELECT p.id, p.title
+         FROM posts p
+         LEFT JOIN conversations c ON c.post_id = p.id
+         LEFT JOIN conversation_members cm ON cm.conversation_id = c.id AND cm.user_id = $2
+         WHERE p.id = $1 AND (p.author_id = $2 OR cm.user_id = $2)`,
+        [pid, recipientId]
+      );
+      if (!postRows[0]) {
+        res.status(400).json({ error: "Selected Huddle does not belong to this member." });
+        return;
+      }
+      resolvedPostId = Number(postRows[0].id);
+      resolvedPostTitle = String(postRows[0].title);
+    }
+
+    const cleanTag = typeof highlight_tag === "string" ? highlight_tag.trim().slice(0, 40) : "";
+
+    const { rows: inserted } = await query(
+      `INSERT INTO huddle_feedback (recipient_id, reviewer_id, post_id, rating, highlight_tag, comment)
+       VALUES ($1, $2, $3, $4, $5, $6)
+       RETURNING *`,
+      [recipientId, reviewerId, resolvedPostId, numericRating, cleanTag, cleanComment]
+    );
+
+    const feedback = formatFeedbackRow({
+      ...inserted[0],
+      post_title: resolvedPostTitle,
+      reviewer_name: req.user!.name,
+      reviewer_headline: req.user!.headline,
+      reviewer_avatar_color: req.user!.avatar_color,
+    });
+
+    res.status(201).json({ feedback });
+  } catch (err) {
+    console.error("Create feedback error:", err);
+    res.status(500).json({ error: "Failed to submit feedback." });
+  }
+});
+
+// Delete feedback written by the current user
+router.delete("/:id/feedback/:feedbackId", requireAuth, async (req: Request, res: Response) => {
+  try {
+    const recipientId = Number(req.params.id);
+    const feedbackId = Number(req.params.feedbackId);
+    if (!Number.isInteger(recipientId) || !Number.isInteger(feedbackId)) {
+      res.status(400).json({ error: "Invalid ID." });
+      return;
+    }
+
+    const { rows } = await query(
+      "SELECT * FROM huddle_feedback WHERE id = $1 AND recipient_id = $2",
+      [feedbackId, recipientId]
+    );
+    const existing = rows[0];
+    if (!existing) {
+      res.status(404).json({ error: "Feedback not found." });
+      return;
+    }
+    if (Number(existing.reviewer_id) !== req.user!.id) {
+      res.status(403).json({ error: "You can only delete feedback you wrote." });
+      return;
+    }
+
+    await query("DELETE FROM huddle_feedback WHERE id = $1", [feedbackId]);
+    res.json({ ok: true });
+  } catch (err) {
+    console.error("Delete feedback error:", err);
+    res.status(500).json({ error: "Failed to delete feedback." });
   }
 });
 

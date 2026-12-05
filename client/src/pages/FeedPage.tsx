@@ -12,7 +12,7 @@ import {
   X,
   PlusCircle,
 } from "lucide-react";
-import { apiFetch, formatRelativeDate } from "../lib/api";
+import { apiFetch, formatAvailability, formatRelativeDate } from "../lib/api";
 import { useAuth } from "../context/AuthContext";
 import Avatar from "../components/Avatar";
 import FormatBadge from "../components/FormatBadge";
@@ -318,7 +318,7 @@ export default function FeedPage() {
                   {post.availability && (
                     <span className="inline-flex items-center gap-1.5">
                       <Clock className="w-3.5 h-3.5 text-[#9A8F80]" />
-                      {post.availability}
+                      {formatAvailability(post.availability)}
                     </span>
                   )}
                   <span className="inline-flex items-center gap-1.5">

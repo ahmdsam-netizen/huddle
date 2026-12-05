@@ -110,6 +110,8 @@ export async function initDb(retries = 12, delayMs = 2000): Promise<void> {
       user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
       role TEXT NOT NULL DEFAULT 'member' CHECK (role IN ('host', 'member')),
       joined_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      joined_message_id INTEGER NOT NULL DEFAULT 0,
+      last_read_message_id INTEGER NOT NULL DEFAULT 0,
       UNIQUE (conversation_id, user_id)
     );
 
@@ -136,12 +138,34 @@ export async function initDb(retries = 12, delayMs = 2000): Promise<void> {
       created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
       updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     );
+
+    CREATE TABLE IF NOT EXISTS knowledge_date_votes (
+      id SERIAL PRIMARY KEY,
+      date_id INTEGER NOT NULL REFERENCES knowledge_dates(id) ON DELETE CASCADE,
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      vote TEXT NOT NULL CHECK (vote IN ('up', 'down')),
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      UNIQUE (date_id, user_id)
+    );
+
+    CREATE TABLE IF NOT EXISTS huddle_feedback (
+      id SERIAL PRIMARY KEY,
+      recipient_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      reviewer_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      post_id INTEGER REFERENCES posts(id) ON DELETE SET NULL,
+      rating INTEGER NOT NULL CHECK (rating >= 1 AND rating <= 5),
+      highlight_tag TEXT NOT NULL DEFAULT '',
+      comment TEXT NOT NULL,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
   `);
 
   await pool.query(`
     ALTER TABLE users ADD COLUMN IF NOT EXISTS work_experience JSONB NOT NULL DEFAULT '[]'::jsonb;
     ALTER TABLE users ADD COLUMN IF NOT EXISTS education JSONB NOT NULL DEFAULT '[]'::jsonb;
     ALTER TABLE users ADD COLUMN IF NOT EXISTS achievements JSONB NOT NULL DEFAULT '[]'::jsonb;
+    ALTER TABLE conversation_members ADD COLUMN IF NOT EXISTS joined_message_id INTEGER NOT NULL DEFAULT 0;
+    ALTER TABLE conversation_members ADD COLUMN IF NOT EXISTS last_read_message_id INTEGER NOT NULL DEFAULT 0;
   `);
 
   // Graceful migration if an older 1-on-1 conversations table (with guest_id) exists
