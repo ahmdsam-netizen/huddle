@@ -509,39 +509,20 @@ export async function seedIfEmpty(): Promise<void> {
       "{}",
     ]);
 
-    const date1Id = (
-      await client.query<{ id: number }>(
-        `INSERT INTO knowledge_dates (conversation_id, post_id, proposer_id, scheduled_at, format, place_or_link, notes, status)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
-         RETURNING id`,
-        [
-          convo1Id,
-          post1Id,
-          aaravId,
-          "2026-12-12T11:00",
-          "virtual",
-          "https://meet.google.com/huddle-rate-limit",
-          "45 mins: 20m Redis token bucket walkthrough + 25m AI gateway burst case study.",
-          "proposed",
-        ]
-      )
-    ).rows[0].id;
-
-    await client.query(insertMsg, [
-      convo1Id,
-      aaravId,
-      "Host set the preferred Knowledge Date",
-      "date_proposal",
-      JSON.stringify({
-        date_id: Number(date1Id),
-        scheduled_at: "2026-12-12T11:00",
-        format: "virtual",
-        place_or_link: "https://meet.google.com/huddle-rate-limit",
-        notes: "45 mins: 20m Redis token bucket walkthrough + 25m AI gateway burst case study.",
-        status: "proposed",
-        proposer_name: "Aarav Mehta",
-      }),
-    ]);
+    await client.query(
+      `INSERT INTO knowledge_dates (conversation_id, post_id, proposer_id, scheduled_at, format, place_or_link, notes, status)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+      [
+        convo1Id,
+        post1Id,
+        aaravId,
+        "2026-12-12T11:00",
+        "virtual",
+        "https://meet.google.com/huddle-rate-limit",
+        "45 mins: 20m Redis token bucket walkthrough + 25m AI gateway burst case study.",
+        "confirmed",
+      ]
+    );
 
     await client.query(insertMsg, [
       convo2Id,

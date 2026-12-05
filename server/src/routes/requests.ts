@@ -218,7 +218,7 @@ router.patch("/requests/:id/respond", requireAuth, async (req: Request, res: Res
           [conversationId, row.author_id]
         );
 
-        // If this group doesn't have a Knowledge Date yet and the host provided a preferred date/time, seed it as the host's proposed timing for members to vote on
+        // If this group doesn't have a Knowledge Date yet and the host provided a preferred date/time, use it directly as the confirmed meeting time
         const existingDateRes = await client.query<{ id: number }>(
           "SELECT id FROM knowledge_dates WHERE conversation_id = $1 LIMIT 1",
           [conversationId]
@@ -227,28 +227,10 @@ router.patch("/requests/:id/respond", requireAuth, async (req: Request, res: Res
         if (existingDateRes.rows.length === 0 && preferredRaw) {
           const dateFormat = row.post_format === "in-person" ? "in-person" : "virtual";
           const place = String(row.post_location_or_link || "").trim();
-          const kdRes = await client.query<{ id: number }>(
-            `INSERT INTO knowledge_dates (conversation_id, post_id, proposer_id, scheduled_at, format, place_or_link, notes, status)
-             VALUES ($1, $2, $3, $4, $5, $6, '', 'proposed')
-             RETURNING id`,
-            [conversationId, row.post_id, row.author_id, preferredRaw, dateFormat, place]
-          );
           await client.query(
-            `INSERT INTO messages (conversation_id, sender_id, content, type, metadata)
-             VALUES ($1, $2, 'Host set the preferred Knowledge Date', 'date_proposal', $3::jsonb)`,
-            [
-              conversationId,
-              row.author_id,
-              JSON.stringify({
-                date_id: Number(kdRes.rows[0].id),
-                scheduled_at: preferredRaw,
-                format: dateFormat,
-                place_or_link: place,
-                notes: "",
-                status: "proposed",
-                proposer_name: String(row.host_name || "Host"),
-              }),
-            ]
+            `INSERT INTO knowledge_dates (conversation_id, post_id, proposer_id, scheduled_at, format, place_or_link, notes, status)
+             VALUES ($1, $2, $3, $4, $5, $6, '', 'confirmed')`,
+            [conversationId, row.post_id, row.author_id, preferredRaw, dateFormat, place]
           );
         }
 

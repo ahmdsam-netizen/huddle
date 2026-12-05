@@ -166,6 +166,7 @@ export async function initDb(retries = 12, delayMs = 2000): Promise<void> {
     ALTER TABLE users ADD COLUMN IF NOT EXISTS achievements JSONB NOT NULL DEFAULT '[]'::jsonb;
     ALTER TABLE conversation_members ADD COLUMN IF NOT EXISTS joined_message_id INTEGER NOT NULL DEFAULT 0;
     ALTER TABLE conversation_members ADD COLUMN IF NOT EXISTS last_read_message_id INTEGER NOT NULL DEFAULT 0;
+    UPDATE knowledge_dates SET status = 'confirmed', updated_at = NOW() WHERE status = 'proposed';
   `);
 
   // Graceful migration if an older 1-on-1 conversations table (with guest_id) exists

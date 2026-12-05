@@ -4,18 +4,14 @@ import {
   Send,
   Calendar,
   CalendarCheck,
-  CalendarX,
   Clock,
   MapPin,
   Globe,
   Coffee,
   ArrowLeft,
   MessageCircle,
-  Check,
   X,
   Users,
-  ThumbsUp,
-  ThumbsDown,
 } from "lucide-react";
 import {
   apiFetch,
@@ -117,15 +113,26 @@ export default function MessagesPage() {
           knowledge_dates: KnowledgeDate[];
         }>(`/conversations/${convoId}/messages`);
         setThread(data.conversation);
-        setMessages((data.messages || []).map(personalizeMessage));
+        setMessages((data.messages || []).filter((m) => m.type !== "date_proposal").map(personalizeMessage));
         setKnowledgeDates(data.knowledge_dates || []);
-        if (data.conversation?.post) {
+        const activeKd = (data.knowledge_dates || []).find(
+          (d) => d.status === "confirmed" || d.status === "proposed"
+        );
+        if (activeKd) {
+          setPropFormat(activeKd.format === "in-person" ? "in-person" : "virtual");
+          setPropPlace(activeKd.place_or_link || "");
+          if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(activeKd.scheduled_at || "")) {
+            setPropDate(activeKd.scheduled_at);
+          }
+          setPropNotes(activeKd.notes || "");
+        } else if (data.conversation?.post) {
           const pf = data.conversation.post.format;
           setPropFormat(pf === "in-person" ? "in-person" : "virtual");
           setPropPlace(data.conversation.post.location_or_link || "");
           if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(data.conversation.post.availability || "")) {
             setPropDate(data.conversation.post.availability);
           }
+          setPropNotes("");
         }
         await loadConversations();
         await refreshBadges();
@@ -166,6 +173,7 @@ export default function MessagesPage() {
     }
 
     const onNewMessage = async (rawMsg: Message) => {
+      if (rawMsg.type === "date_proposal") return;
       const msg = personalizeMessage(rawMsg);
       if (Number(msg.conversation_id) === Number(activeId)) {
         setMessages((prev) => {
@@ -252,46 +260,21 @@ export default function MessagesPage() {
         }),
       });
       setShowScheduleModal(false);
-      setPropNotes("");
       await loadThread(activeId);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to schedule date");
+      setError(err instanceof Error ? err.message : "Failed to save meeting time");
     } finally {
       setSubmittingProp(false);
     }
   };
 
-  const handleVoteDate = async (dateId: number, vote: "up" | "down") => {
-    if (!activeId) return;
-    setError("");
-    try {
-      await apiFetch(`/conversations/${activeId}/date-proposal/${dateId}/vote`, {
-        method: "POST",
-        body: JSON.stringify({ vote }),
-      });
-      await loadThread(activeId);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to record vote");
-    }
-  };
-
-  const handleRespondDate = async (dateId: number, action: "confirm" | "cancel") => {
-    if (!activeId) return;
-    setError("");
-    try {
-      await apiFetch(`/conversations/${activeId}/date-proposal/${dateId}`, {
-        method: "PATCH",
-        body: JSON.stringify({ action }),
-      });
-      await loadThread(activeId);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to update Knowledge Date");
-    }
-  };
-
-  const confirmedDate = knowledgeDates.find((d) => d.status === "confirmed");
-  const pendingDate = knowledgeDates.find((d) => d.status === "proposed");
-  const activeDate = confirmedDate || pendingDate || null;
+  const activeDate =
+    knowledgeDates.find((d) => d.status === "confirmed" || d.status === "proposed") || null;
+  const hostTimeValue = activeDate?.scheduled_at || thread?.post.availability || "";
+  const hostFormat =
+    activeDate?.format || (thread?.post.format === "in-person" ? "in-person" : "virtual");
+  const hostPlaceOrLink = activeDate?.place_or_link || thread?.post.location_or_link || "";
+  const hostNotes = activeDate?.notes || "";
   const unseenGroupsCount = conversations.filter((c) => c.has_unseen).length;
   const isHost = thread?.role === "host";
 
@@ -300,7 +283,7 @@ export default function MessagesPage() {
       <div>
         <h1 className="font-display text-3xl font-semibold tracking-tight">Messages</h1>
         <p className="text-sm text-[#6D6458] mt-0.5">
-          Collaborate with your Huddle group, vote on the host&apos;s timing, and finalize your session.
+          Collaborate with your Huddle group and coordinate around the host&apos;s meeting time.
         </p>
       </div>
 
@@ -421,16 +404,13 @@ export default function MessagesPage() {
                           : c.last_message || "No new messages yet"}
                       </p>
 
-                      {dStatus === "confirmed" && (
-                        <span className="inline-flex items-center gap-1 mt-1.5 px-2 py-0.5 rounded-full bg-[#EBF3F1] text-[#2F5D50] text-[10px] font-semibold">
-                          <CalendarCheck className="w-3 h-3" />
-                          Scheduled
-                        </span>
-                      )}
-                      {dStatus === "proposed" && (
-                        <span className="inline-flex items-center gap-1 mt-1.5 px-2 py-0.5 rounded-full bg-[#FEF6E6] text-[#9A6715] text-[10px] font-semibold">
-                          <Clock className="w-3 h-3" />
-                          Vote Open
+                      {(dStatus === "confirmed" || dStatus === "proposed" || c.post.availability) && (
+                        <span className="inline-flex items-center gap-1 mt-1.5 px-2 py-0.5 rounded-full bg-[#EBF3F1] text-[#2F5D50] text-[10px] font-semibold max-w-full truncate">
+                          <CalendarCheck className="w-3 h-3 shrink-0" />
+                          <span className="truncate">
+                            {formatAvailability(c.active_date?.scheduled_at || c.post.availability) ||
+                              "Meeting Set"}
+                          </span>
                         </span>
                       )}
                     </div>
@@ -454,7 +434,7 @@ export default function MessagesPage() {
                 {loadingThread ? "Loading group chat..." : "Select a Huddle group"}
               </h3>
               <p className="text-sm text-[#7A7164] max-w-sm">
-                Choose a conversation on the left to chat, vote on the host&apos;s timing, and confirm your Knowledge Date.
+                Choose a conversation on the left to chat with your Huddle group and view the host&apos;s meeting time.
               </p>
             </div>
           ) : (
@@ -514,107 +494,56 @@ export default function MessagesPage() {
                       className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#1F1D1A] hover:bg-[#332F2A] text-white text-xs font-semibold transition-colors shrink-0 whitespace-nowrap"
                     >
                       <Calendar className="w-3.5 h-3.5" />
-                      <span>{confirmedDate ? "Scheduled Date" : "Schedule Date"}</span>
+                      <span>{hostTimeValue ? "Edit Host Time" : "Set Host Time"}</span>
                     </button>
                   )}
                 </div>
 
-                {/* Minimalist Schedule & Voting Bar */}
-                {activeDate ? (
-                  <div className="px-3.5 py-2.5 rounded-xl bg-[#FAF7F2] border border-[#EAE2D6] flex flex-wrap items-center justify-between gap-3">
+                {/* Host Time Bar */}
+                <div className="px-3.5 py-2.5 rounded-xl bg-[#FAF7F2] border border-[#EAE2D6] flex flex-wrap items-center justify-between gap-3">
+                  {hostTimeValue ? (
                     <div className="flex flex-wrap items-center gap-2 text-xs min-w-0">
-                      <span
-                        className={`px-2 py-0.5 rounded-full text-[10px] font-semibold uppercase tracking-wide ${
-                          activeDate.status === "confirmed"
-                            ? "bg-[#EBF3F1] text-[#2F5D50]"
-                            : "bg-[#FEF6E6] text-[#9A6715]"
-                        }`}
-                      >
-                        {activeDate.status === "confirmed" ? "Confirmed" : "Host Timing"}
+                      <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold uppercase tracking-wide bg-[#EBF3F1] text-[#2F5D50] inline-flex items-center gap-1">
+                        <CalendarCheck className="w-3 h-3" />
+                        Host Time
                       </span>
                       <span className="font-semibold text-[#1F1D1A] inline-flex items-center gap-1">
                         <Clock className="w-3.5 h-3.5 text-[#7A7164]" />
-                        {formatAvailability(activeDate.scheduled_at)}
+                        {formatAvailability(hostTimeValue)}
                       </span>
-                      {activeDate.place_or_link && (
-                        <span className="text-[#6D6458] truncate max-w-[220px]">
-                          · {activeDate.place_or_link}
+                      <span className="text-[#6D6458] inline-flex items-center gap-1">
+                        ·{" "}
+                        {hostFormat === "in-person" ? (
+                          <Coffee className="w-3 h-3 text-[#7A7164]" />
+                        ) : (
+                          <Globe className="w-3 h-3 text-[#7A7164]" />
+                        )}
+                        {hostFormat === "in-person" ? "In-Person" : "Virtual"}
+                      </span>
+                      {hostPlaceOrLink && (
+                        <span className="text-[#6D6458] truncate max-w-[240px]">
+                          · {hostPlaceOrLink}
+                        </span>
+                      )}
+                      {hostNotes && (
+                        <span className="text-[#7A7164] truncate max-w-[260px]" title={hostNotes}>
+                          · {hostNotes}
                         </span>
                       )}
                     </div>
-
-                    <div className="flex items-center gap-2 flex-wrap">
-                      {activeDate.status === "proposed" && !isHost && (
-                        <div className="flex items-center gap-1.5">
-                          <button
-                            type="button"
-                            onClick={() => handleVoteDate(activeDate.id, "up")}
-                            className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition-colors ${
-                              activeDate.votes?.my_vote === "up"
-                                ? "bg-[#2F5D50] text-white border-[#2F5D50]"
-                                : "bg-white text-[#3E3831] border-[#DED6C8] hover:border-[#2F5D50]"
-                            }`}
-                          >
-                            <ThumbsUp className="w-3 h-3" />
-                            Works ({activeDate.votes?.up_count || 0})
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => handleVoteDate(activeDate.id, "down")}
-                            className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition-colors ${
-                              activeDate.votes?.my_vote === "down"
-                                ? "bg-[#1F1D1A] text-white border-[#1F1D1A]"
-                                : "bg-white text-[#6D6458] border-[#DED6C8] hover:border-[#1F1D1A]"
-                            }`}
-                          >
-                            <ThumbsDown className="w-3 h-3" />
-                            Can&apos;t ({activeDate.votes?.down_count || 0})
-                          </button>
-                        </div>
-                      )}
-
-                      {activeDate.status === "proposed" && isHost && (
-                        <div className="flex items-center gap-2">
-                          <span className="text-[11px] text-[#6D6458]">
-                            {activeDate.votes?.up_count || 0} yes · {activeDate.votes?.down_count || 0} no
-                          </span>
-                          <button
-                            type="button"
-                            onClick={() => handleRespondDate(activeDate.id, "confirm")}
-                            className="inline-flex items-center gap-1 px-3 py-1 rounded-lg bg-[#2F5D50] hover:bg-[#254A40] text-white text-[11px] font-semibold transition-colors"
-                          >
-                            <Check className="w-3 h-3" />
-                            Confirm Date
-                          </button>
-                        </div>
-                      )}
-
-                      {activeDate.status === "confirmed" && isHost && (
-                        <button
-                          type="button"
-                          onClick={() => handleRespondDate(activeDate.id, "cancel")}
-                          className="inline-flex items-center gap-1 text-[11px] font-medium text-[#7A7164] hover:text-[#B34B2D]"
-                        >
-                          <CalendarX className="w-3 h-3" />
-                          Cancel
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                ) : (
-                  <div className="px-3.5 py-2 rounded-xl bg-[#FAF7F2] border border-[#EAE2D6] flex items-center justify-between text-xs text-[#6D6458]">
-                    <span>
-                      {thread.post.availability
-                        ? `Host preferred timing: ${formatAvailability(thread.post.availability)}`
-                        : "Host hasn't scheduled a Knowledge Date yet."}
+                  ) : (
+                    <span className="text-xs text-[#6D6458]">
+                      Host hasn&apos;t set a meeting time yet.
                     </span>
-                  </div>
-                )}
+                  )}
+                </div>
               </div>
 
               {/* Message Feed */}
               <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-3 bg-[#FAF7F2]/40">
-                {messages.map((msg) => {
+                {messages
+                  .filter((msg) => msg.type !== "date_proposal")
+                  .map((msg) => {
                   if (msg.type === "system") {
                     return (
                       <div key={msg.id} className="flex justify-center my-2">
@@ -626,141 +555,6 @@ export default function MessagesPage() {
                   }
 
                   const isMe = msg.sender_id === user?.id;
-
-                  if (msg.type === "date_proposal") {
-                    const meta = msg.metadata || {};
-                    const linkedDate = knowledgeDates.find(
-                      (kd) => Number(kd.id) === Number(meta.date_id)
-                    );
-                    const status = linkedDate?.status || meta.status || "proposed";
-                    const votes = linkedDate?.votes || {
-                      up_count: 0,
-                      down_count: 0,
-                      my_vote: null,
-                      voters: [],
-                    };
-
-                    return (
-                      <div
-                        key={msg.id}
-                        className={`flex ${isMe ? "justify-end" : "justify-start"}`}
-                      >
-                        <div className="w-full max-w-sm bg-white border border-[#E5DDD0] rounded-2xl p-4 shadow-2xs space-y-3">
-                          <div className="flex items-center justify-between gap-2">
-                            <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-[#7A7164]">
-                              <Calendar className="w-3.5 h-3.5 text-[#C85A3A]" />
-                              Scheduled Date
-                            </span>
-                            <span
-                              className={`px-2 py-0.5 rounded-full text-[10px] font-semibold uppercase tracking-wide ${
-                                status === "confirmed"
-                                  ? "bg-[#EBF3F1] text-[#2F5D50]"
-                                  : status === "proposed"
-                                    ? "bg-[#FEF6E6] text-[#9A6715]"
-                                    : "bg-[#F3EDE3] text-[#7A7164]"
-                              }`}
-                            >
-                              {status === "proposed" ? "Voting" : status}
-                            </span>
-                          </div>
-
-                          <div className="space-y-1.5 text-sm">
-                            <p className="font-semibold text-[#1F1D1A] flex items-center gap-2">
-                              <Clock className="w-4 h-4 text-[#7A7164]" />
-                              {formatAvailability(linkedDate?.scheduled_at || meta.scheduled_at)}
-                            </p>
-                            <p className="text-xs text-[#574F45] flex items-center gap-2">
-                              {(linkedDate?.format || meta.format) === "in-person" ? (
-                                <Coffee className="w-3.5 h-3.5 text-[#7A7164]" />
-                              ) : (
-                                <Globe className="w-3.5 h-3.5 text-[#7A7164]" />
-                              )}
-                              <span>
-                                {(linkedDate?.format || meta.format) === "in-person"
-                                  ? "In-Person"
-                                  : "Virtual"}
-                                {(linkedDate?.place_or_link || meta.place_or_link)
-                                  ? ` · ${linkedDate?.place_or_link || meta.place_or_link}`
-                                  : ""}
-                              </span>
-                            </p>
-                            {(linkedDate?.notes || meta.notes) && (
-                              <p className="text-xs text-[#574F45] bg-[#FAF7F2] rounded-lg p-2.5 border border-[#EFE9DE] mt-2">
-                                {linkedDate?.notes || meta.notes}
-                              </p>
-                            )}
-                          </div>
-
-                          <div className="flex items-center justify-between text-[11px] text-[#6D6458] pt-1 border-t border-[#F2ECE2]">
-                            <span>
-                              {votes.up_count} can make it · {votes.down_count} can&apos;t
-                            </span>
-                            {status === "proposed" && !isHost && (
-                              <span>Host confirms</span>
-                            )}
-                          </div>
-
-                          {status === "proposed" && !isHost && meta.date_id && (
-                            <div className="flex gap-2">
-                              <button
-                                type="button"
-                                onClick={() => handleVoteDate(meta.date_id!, "up")}
-                                className={`flex-1 inline-flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl text-xs font-semibold border transition-colors ${
-                                  votes.my_vote === "up"
-                                    ? "bg-[#2F5D50] text-white border-[#2F5D50]"
-                                    : "bg-[#FAF7F2] text-[#1F1D1A] border-[#DED6C8] hover:border-[#2F5D50]"
-                                }`}
-                              >
-                                <ThumbsUp className="w-3.5 h-3.5" />
-                                Works for me
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => handleVoteDate(meta.date_id!, "down")}
-                                className={`inline-flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl text-xs font-semibold border transition-colors ${
-                                  votes.my_vote === "down"
-                                    ? "bg-[#1F1D1A] text-white border-[#1F1D1A]"
-                                    : "bg-[#FAF7F2] text-[#574F45] border-[#DED6C8] hover:border-[#1F1D1A]"
-                                }`}
-                              >
-                                <ThumbsDown className="w-3.5 h-3.5" />
-                                Can&apos;t
-                              </button>
-                            </div>
-                          )}
-
-                          {status === "proposed" && isHost && meta.date_id && (
-                            <button
-                              type="button"
-                              onClick={() => handleRespondDate(meta.date_id!, "confirm")}
-                              className="w-full inline-flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl bg-[#2F5D50] hover:bg-[#254A40] text-white text-xs font-semibold transition-colors"
-                            >
-                              <Check className="w-3.5 h-3.5" />
-                              Confirm Date for Group
-                            </button>
-                          )}
-
-                          {status === "confirmed" && meta.date_id && (
-                            <div className="flex items-center justify-between">
-                              <span className="text-[11px] font-semibold text-[#2F5D50] flex items-center gap-1">
-                                <CalendarCheck className="w-3.5 h-3.5" />
-                                Confirmed by host
-                              </span>
-                              {isHost && (
-                                <button
-                                  type="button"
-                                  onClick={() => handleRespondDate(meta.date_id!, "cancel")}
-                                  className="text-[11px] text-[#8C8275] hover:text-[#B34B2D] inline-flex items-center gap-1"
-                                >
-                                  <CalendarX className="w-3 h-3" /> Cancel
-                                </button>
-                              )}
-                            </div>
-                          )}
-                        </div>
-                      </div>
-                    );
-                  }
 
                   return (
                     <div
@@ -833,9 +627,9 @@ export default function MessagesPage() {
           <div className="bg-[#FFFDF9] border border-[#E8E1D5] rounded-2xl w-full max-w-md p-6 shadow-xl space-y-4">
             <div className="flex items-center justify-between">
               <div>
-                <h2 className="font-display text-2xl font-semibold">Scheduled Date</h2>
+                <h2 className="font-display text-2xl font-semibold">Host Time</h2>
                 <p className="text-xs text-[#6D6458]">
-                  Share your timing for the group ({thread?.members.length} members) to vote on.
+                  Set the meeting time for this Huddle group ({thread?.members.length} members).
                 </p>
               </div>
               <button
@@ -934,7 +728,7 @@ export default function MessagesPage() {
                   disabled={submittingProp}
                   className="px-4 py-2 rounded-xl bg-[#1F1D1A] hover:bg-[#332F2A] text-white text-xs font-semibold"
                 >
-                  {submittingProp ? "Saving..." : "Share Scheduled Date"}
+                  {submittingProp ? "Saving..." : "Save Meeting Time"}
                 </button>
               </div>
             </form>
