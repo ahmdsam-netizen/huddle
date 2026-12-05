@@ -1,0 +1,200 @@
+export type PostFormat = "in-person" | "virtual" | "either";
+export type PostStatus = "open" | "matched" | "closed";
+export type RequestStatus = "pending" | "approved" | "passed";
+export type MemberRole = "host" | "member";
+export type MessageType = "text" | "date_proposal" | "system";
+export type KnowledgeDateFormat = "in-person" | "virtual";
+export type KnowledgeDateStatus = "proposed" | "confirmed" | "declined" | "cancelled";
+
+export interface User {
+  id: number;
+  name: string;
+  email: string;
+  avatar_color: string;
+  headline: string;
+  bio: string;
+  can_share: string[];
+  want_to_learn: string[];
+  location: string;
+  created_at: string;
+}
+
+export interface UserSummary {
+  id: number;
+  name: string;
+  headline: string;
+  avatar_color: string;
+  location?: string;
+}
+
+export interface GroupMember {
+  id: number;
+  name: string;
+  headline?: string;
+  avatar_color: string;
+  role: MemberRole;
+}
+
+export interface Post {
+  id: number;
+  author_id: number;
+  title: string;
+  description: string;
+  tags: string[];
+  format: PostFormat;
+  location_or_link: string;
+  availability: string;
+  status: PostStatus;
+  created_at: string;
+}
+
+export interface FeedPost extends Post {
+  author: UserSummary;
+  group_conversation_id: number | null;
+  request_count: number;
+  approved_count: number;
+  my_request: {
+    id: number;
+    status: RequestStatus;
+    note: string;
+    conversation_id: number | null;
+  } | null;
+}
+
+export interface IncomingRequest {
+  id: number;
+  post_id: number;
+  note: string;
+  status: RequestStatus;
+  created_at: string;
+  conversation_id: number | null;
+  date_status: KnowledgeDateStatus | null;
+  date_scheduled_at: string | null;
+  requester: {
+    id: number;
+    name: string;
+    headline: string;
+    bio: string;
+    avatar_color: string;
+    location: string;
+    can_share: string[];
+    want_to_learn: string[];
+  };
+}
+
+export interface MyPost extends Post {
+  group_conversation_id: number | null;
+  date_status: KnowledgeDateStatus | null;
+  date_scheduled_at: string | null;
+  requests: IncomingRequest[];
+}
+
+export interface OutgoingRequest {
+  id: number;
+  post_id: number;
+  note: string;
+  status: RequestStatus;
+  created_at: string;
+  conversation_id: number | null;
+  group_member_count: number;
+  date_status: KnowledgeDateStatus | null;
+  date_scheduled_at: string | null;
+  post: {
+    id: number;
+    title: string;
+    description: string;
+    tags: string[];
+    format: PostFormat;
+    location_or_link: string;
+    availability: string;
+    status: PostStatus;
+  };
+  host: UserSummary;
+}
+
+export interface DateProposalMetadata {
+  date_id?: number;
+  scheduled_at?: string;
+  format?: KnowledgeDateFormat;
+  place_or_link?: string;
+  notes?: string;
+  status?: KnowledgeDateStatus;
+  proposer_name?: string;
+}
+
+export interface Message {
+  id: number;
+  conversation_id: number;
+  sender_id: number | null;
+  sender: {
+    id: number;
+    name: string;
+    avatar_color: string;
+  } | null;
+  content: string;
+  type: MessageType;
+  metadata: DateProposalMetadata;
+  created_at: string;
+}
+
+export interface KnowledgeDate {
+  id: number;
+  conversation_id: number;
+  post_id: number;
+  proposer_id: number;
+  proposer_name?: string;
+  scheduled_at: string;
+  format: KnowledgeDateFormat;
+  place_or_link: string;
+  notes: string;
+  status: KnowledgeDateStatus;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface ConversationSummary {
+  id: number;
+  post_id: number;
+  role: MemberRole;
+  created_at: string;
+  post: {
+    id: number;
+    title: string;
+    format: PostFormat;
+    tags: string[];
+  };
+  members: GroupMember[];
+  member_count: number;
+  last_message: string;
+  last_message_sender_name: string | null;
+  last_message_type: MessageType;
+  last_message_at: string;
+  active_date: {
+    id: number;
+    status: KnowledgeDateStatus;
+    scheduled_at: string;
+    format: KnowledgeDateFormat;
+    place_or_link: string;
+  } | null;
+}
+
+export interface ConversationDetail {
+  id: number;
+  post_id: number;
+  role: MemberRole;
+  post: {
+    id: number;
+    title: string;
+    description: string;
+    format: PostFormat;
+    tags: string[];
+    location_or_link: string;
+    availability: string;
+  };
+  members: GroupMember[];
+}
+
+export interface KnowledgeDateSummary extends KnowledgeDate {
+  post_title: string;
+  members: GroupMember[];
+}
