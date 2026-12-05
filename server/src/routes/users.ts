@@ -1,8 +1,31 @@
 import express, { type Request, type Response } from "express";
 import { formatPost, formatUser, query, safeJsonParse } from "../db.js";
 import { optionalAuth, requireAuth } from "../middleware/auth.js";
+import type { AchievementItem, AchievementKind, EducationItem, WorkItem } from "../types.js";
 
 const router = express.Router();
+
+const VALID_KINDS = new Set<AchievementKind>([
+  "Achievement",
+  "Award",
+  "Certification",
+  "Project",
+  "Talk",
+]);
+
+function sanitizeList<T>(
+  input: unknown,
+  fallback: T[],
+  mapper: (item: Record<string, unknown>, idx: number) => T | null
+): T[] {
+  if (!Array.isArray(input)) return fallback;
+  return input
+    .slice(0, 15)
+    .map((entry, idx) =>
+      entry && typeof entry === "object" ? mapper(entry as Record<string, unknown>, idx) : null
+    )
+    .filter((v): v is T => v !== null);
+}
 
 // Get current user's upcoming & proposed Knowledge Dates across their groups
 router.get("/me/dates", requireAuth, async (req: Request, res: Response) => {
@@ -42,16 +65,29 @@ router.get("/me/dates", requireAuth, async (req: Request, res: Response) => {
 router.put("/me", requireAuth, async (req: Request, res: Response) => {
   try {
     const userId = req.user!.id;
-    const { name, headline, bio, location, can_share, want_to_learn, avatar_color } =
-      (req.body || {}) as {
-        name?: string;
-        headline?: string;
-        bio?: string;
-        location?: string;
-        can_share?: unknown;
-        want_to_learn?: unknown;
-        avatar_color?: string;
-      };
+    const {
+      name,
+      headline,
+      bio,
+      location,
+      can_share,
+      want_to_learn,
+      work_experience,
+      education,
+      achievements,
+      avatar_color,
+    } = (req.body || {}) as {
+      name?: string;
+      headline?: string;
+      bio?: string;
+      location?: string;
+      can_share?: unknown;
+      want_to_learn?: unknown;
+      work_experience?: unknown;
+      education?: unknown;
+      achievements?: unknown;
+      avatar_color?: string;
+    };
 
     const { rows: existingRows } = await query("SELECT * FROM users WHERE id = $1", [userId]);
     const current = existingRows[0];
@@ -79,11 +115,62 @@ router.put("/me", requireAuth, async (req: Request, res: Response) => {
 
     const currentShare = safeJsonParse<string[]>(current.can_share, []);
     const currentLearn = safeJsonParse<string[]>(current.want_to_learn, []);
+    const currentWork = safeJsonParse<WorkItem[]>(current.work_experience, []);
+    const currentEdu = safeJsonParse<EducationItem[]>(current.education, []);
+    const currentAch = safeJsonParse<AchievementItem[]>(current.achievements, []);
+
+    const nextWork = sanitizeList<WorkItem>(work_experience, currentWork, (item, idx) => {
+      const role = String(item.role || "").trim();
+      const organization = String(item.organization || "").trim();
+      if (!role && !organization) return null;
+      return {
+        id: String(item.id || `work-${Date.now()}-${idx}`),
+        role,
+        organization,
+        period: String(item.period || "").trim(),
+        description: String(item.description || "").trim() || undefined,
+      };
+    });
+
+    const nextEdu = sanitizeList<EducationItem>(education, currentEdu, (item, idx) => {
+      const degree = String(item.degree || "").trim();
+      const institution = String(item.institution || "").trim();
+      if (!degree && !institution) return null;
+      return {
+        id: String(item.id || `edu-${Date.now()}-${idx}`),
+        degree,
+        institution,
+        period: String(item.period || "").trim(),
+        details: String(item.details || "").trim() || undefined,
+      };
+    });
+
+    const nextAch = sanitizeList<AchievementItem>(achievements, currentAch, (item, idx) => {
+      const title = String(item.title || "").trim();
+      if (!title) return null;
+      const rawKind = String(item.kind || "Achievement") as AchievementKind;
+      return {
+        id: String(item.id || `ach-${Date.now()}-${idx}`),
+        kind: VALID_KINDS.has(rawKind) ? rawKind : "Achievement",
+        title,
+        context: String(item.context || "").trim() || undefined,
+        year: String(item.year || "").trim() || undefined,
+      };
+    });
 
     const { rows } = await query(
       `UPDATE users
-       SET name = $1, headline = $2, bio = $3, location = $4, avatar_color = $5, can_share = $6::jsonb, want_to_learn = $7::jsonb
-       WHERE id = $8
+       SET name = $1,
+           headline = $2,
+           bio = $3,
+           location = $4,
+           avatar_color = $5,
+           can_share = $6::jsonb,
+           want_to_learn = $7::jsonb,
+           work_experience = $8::jsonb,
+           education = $9::jsonb,
+           achievements = $10::jsonb
+       WHERE id = $11
        RETURNING *`,
       [
         updatedName,
@@ -93,6 +180,9 @@ router.put("/me", requireAuth, async (req: Request, res: Response) => {
         updatedColor,
         JSON.stringify(cleanTags(can_share, currentShare)),
         JSON.stringify(cleanTags(want_to_learn, currentLearn)),
+        JSON.stringify(nextWork),
+        JSON.stringify(nextEdu),
+        JSON.stringify(nextAch),
         userId,
       ]
     );

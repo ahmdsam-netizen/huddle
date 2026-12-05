@@ -138,18 +138,18 @@ export default function MyPostsPage() {
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
           <h1 className="font-display text-3xl sm:text-4xl font-semibold tracking-tight">
-            My Posts & Requests
+            My Huddles & Requests
           </h1>
           <p className="text-sm sm:text-base text-[#6D6458] mt-1">
-            Approve folks into your post's shared group chat, or check the requests you sent.
+            Approve folks into your Huddle's shared group chat, or check the requests you sent.
           </p>
         </div>
         <Link
-          to="/add-post"
+          to="/start-huddle"
           className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[#C85A3A] hover:bg-[#B24D30] text-white text-sm font-semibold transition-colors shrink-0"
         >
           <PlusCircle className="w-4 h-4" />
-          New Post
+          Start a Huddle
         </Link>
       </div>
 
@@ -209,16 +209,16 @@ export default function MyPostsPage() {
         myPosts.length === 0 ? (
           <div className="bg-[#FFFDF9] border border-[#E8E1D5] rounded-2xl p-10 text-center">
             <Sparkles className="w-8 h-8 text-[#C85A3A] mx-auto mb-3" />
-            <h3 className="font-display text-xl font-semibold mb-1">You haven't posted a topic yet</h3>
+            <h3 className="font-display text-xl font-semibold mb-1">You haven't started a Huddle yet</h3>
             <p className="text-sm text-[#6D6458] mb-5">
               Put out an invite for a coffee chat or virtual brainstorm on something you care about.
             </p>
             <Link
-              to="/add-post"
+              to="/start-huddle"
               className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#C85A3A] text-white text-sm font-semibold"
             >
               <PlusCircle className="w-4 h-4" />
-              Create Your First Post
+              Start Your First Huddle
             </Link>
           </div>
         ) : (
@@ -253,7 +253,7 @@ export default function MyPostsPage() {
                           </span>
                         )}
                         <span className="text-xs text-[#8C8275]">
-                          Posted {formatRelativeDate(post.created_at)}
+                          Started {formatRelativeDate(post.created_at)}
                         </span>
                       </div>
 
@@ -290,7 +290,7 @@ export default function MyPostsPage() {
                           type="button"
                           disabled={busyKey === `del-${post.id}`}
                           onClick={() => handleDeletePost(post.id)}
-                          title="Delete post"
+                          title="Delete Huddle"
                           className="p-1.5 rounded-lg text-[#8C8275] hover:text-[#B34B2D] hover:bg-[#FDF1EC]"
                         >
                           <Trash2 className="w-4 h-4" />

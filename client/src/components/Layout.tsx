@@ -20,12 +20,12 @@ export default function Layout() {
   const navItems = [
     { to: "/feed", label: "Feed", icon: Compass },
     {
-      to: "/my-posts",
-      label: "My Posts",
+      to: "/my-huddles",
+      label: "My Huddles",
       icon: FolderHeart,
       badge: badges.pendingRequests > 0 ? badges.pendingRequests : null,
     },
-    { to: "/add-post", label: "Add Post", icon: PlusCircle, highlight: true },
+    { to: "/start-huddle", label: "Start Huddle", icon: PlusCircle, highlight: true },
     {
       to: "/messages",
       label: "Messages",

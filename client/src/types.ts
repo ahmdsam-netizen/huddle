@@ -6,6 +6,32 @@ export type MessageType = "text" | "date_proposal" | "system";
 export type KnowledgeDateFormat = "in-person" | "virtual";
 export type KnowledgeDateStatus = "proposed" | "confirmed" | "declined" | "cancelled";
 
+export interface WorkItem {
+  id: string;
+  role: string;
+  organization: string;
+  period: string;
+  description?: string;
+}
+
+export interface EducationItem {
+  id: string;
+  degree: string;
+  institution: string;
+  period: string;
+  details?: string;
+}
+
+export type AchievementKind = "Achievement" | "Award" | "Certification" | "Project" | "Talk";
+
+export interface AchievementItem {
+  id: string;
+  kind: AchievementKind;
+  title: string;
+  context?: string;
+  year?: string;
+}
+
 export interface User {
   id: number;
   name: string;
@@ -15,6 +41,9 @@ export interface User {
   bio: string;
   can_share: string[];
   want_to_learn: string[];
+  work_experience: WorkItem[];
+  education: EducationItem[];
+  achievements: AchievementItem[];
   location: string;
   created_at: string;
 }

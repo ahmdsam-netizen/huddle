@@ -1,5 +1,13 @@
 import pg, { type PoolClient, type QueryResult, type QueryResultRow } from "pg";
-import type { Post, PostFormat, PostStatus, User } from "./types.js";
+import type {
+  AchievementItem,
+  EducationItem,
+  Post,
+  PostFormat,
+  PostStatus,
+  User,
+  WorkItem,
+} from "./types.js";
 
 const { Pool } = pg;
 
@@ -58,6 +66,9 @@ export async function initDb(retries = 12, delayMs = 2000): Promise<void> {
       bio TEXT NOT NULL DEFAULT '',
       can_share JSONB NOT NULL DEFAULT '[]'::jsonb,
       want_to_learn JSONB NOT NULL DEFAULT '[]'::jsonb,
+      work_experience JSONB NOT NULL DEFAULT '[]'::jsonb,
+      education JSONB NOT NULL DEFAULT '[]'::jsonb,
+      achievements JSONB NOT NULL DEFAULT '[]'::jsonb,
       location TEXT NOT NULL DEFAULT '',
       created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     );
@@ -125,6 +136,12 @@ export async function initDb(retries = 12, delayMs = 2000): Promise<void> {
       created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
       updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     );
+  `);
+
+  await pool.query(`
+    ALTER TABLE users ADD COLUMN IF NOT EXISTS work_experience JSONB NOT NULL DEFAULT '[]'::jsonb;
+    ALTER TABLE users ADD COLUMN IF NOT EXISTS education JSONB NOT NULL DEFAULT '[]'::jsonb;
+    ALTER TABLE users ADD COLUMN IF NOT EXISTS achievements JSONB NOT NULL DEFAULT '[]'::jsonb;
   `);
 
   // Graceful migration if an older 1-on-1 conversations table (with guest_id) exists
@@ -215,6 +232,9 @@ export function formatUser(row: QueryResultRow | undefined | null): User | null 
     bio: String(row.bio || ""),
     can_share: safeJsonParse<string[]>(row.can_share, []),
     want_to_learn: safeJsonParse<string[]>(row.want_to_learn, []),
+    work_experience: safeJsonParse<WorkItem[]>(row.work_experience, []),
+    education: safeJsonParse<EducationItem[]>(row.education, []),
+    achievements: safeJsonParse<AchievementItem[]>(row.achievements, []),
     location: String(row.location || ""),
     created_at: row.created_at as Date | string,
   };

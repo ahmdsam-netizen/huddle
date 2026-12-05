@@ -63,9 +63,9 @@ export default function AddPostPage() {
           tags,
         }),
       });
-      navigate("/my-posts");
+      navigate("/my-huddles");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to create post");
+      setError(err instanceof Error ? err.message : "Failed to create Huddle");
     } finally {
       setSubmitting(false);
     }
@@ -75,10 +75,10 @@ export default function AddPostPage() {
     <div className="space-y-6">
       <div>
         <h1 className="font-display text-3xl sm:text-4xl font-semibold tracking-tight">
-          Host a Knowledge Date
+          Start a Huddle
         </h1>
         <p className="text-sm sm:text-base text-[#6D6458] mt-1">
-          Share a topic you want to discuss, teach, or learn together. Everyone you approve joins this post's group.
+          Share a topic you want to discuss, teach, or learn together. Everyone you approve joins this Huddle's group.
         </p>
       </div>
 
@@ -256,7 +256,7 @@ export default function AddPostPage() {
               className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#C85A3A] hover:bg-[#B24D30] text-white text-sm font-semibold shadow-xs transition-colors disabled:opacity-60"
             >
               <Send className="w-4 h-4" />
-              {submitting ? "Publishing..." : "Publish Knowledge Date"}
+              {submitting ? "Publishing..." : "Publish Huddle"}
             </button>
           </div>
         </form>
@@ -281,7 +281,7 @@ export default function AddPostPage() {
             </div>
 
             <h3 className="font-display text-xl font-semibold text-[#1F1D1A] mb-2">
-              {title.trim() || "Your Knowledge Date topic appears here"}
+              {title.trim() || "Your Huddle topic appears here"}
             </h3>
             <p className="text-sm text-[#4A433A] leading-relaxed mb-4 whitespace-pre-line">
               {description.trim() ||

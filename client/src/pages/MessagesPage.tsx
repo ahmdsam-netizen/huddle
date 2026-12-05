@@ -256,7 +256,7 @@ export default function MessagesPage() {
       <div>
         <h1 className="font-display text-3xl font-semibold tracking-tight">Group Messages</h1>
         <p className="text-sm text-[#6D6458] mt-0.5">
-          Everyone approved on the same post joins the same group to chat and agree on a Knowledge Date.
+          Everyone approved on the same Huddle joins the same group to chat and agree on a Knowledge Date.
         </p>
       </div>
 
@@ -294,7 +294,7 @@ export default function MessagesPage() {
                 <MessageCircle className="w-8 h-8 text-[#C85A3A] mx-auto mb-2.5 opacity-80" />
                 <p className="text-sm font-semibold text-[#1F1D1A] mb-1">No groups unlocked yet</p>
                 <p className="text-xs text-[#7A7164] mb-4">
-                  Once a host approves your “Count Me In” request—or you approve folks on your post—the post group chat opens here.
+                  Once a host approves your “Count Me In” request—or you approve folks on your Huddle—the group chat opens here.
                 </p>
                 <Link
                   to="/feed"
@@ -385,7 +385,7 @@ export default function MessagesPage() {
                 {loadingThread ? "Loading group chat..." : "Pick a Huddle group"}
               </h3>
               <p className="text-sm text-[#7A7164] max-w-sm">
-                Select a post group on the left to talk about the topic and agree on a Knowledge Date.
+                Select a Huddle group on the left to talk about the topic and agree on a Knowledge Date.
               </p>
             </div>
           ) : (
@@ -446,7 +446,7 @@ export default function MessagesPage() {
                 {/* Knowledge Date Status Banner */}
                 <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-xl bg-[#FAF7F2] border border-[#EAE2D6] text-xs">
                   <span className="text-[#6D6458]">
-                    {thread.role === "host" ? "You're hosting this topic group" : "You joined this topic group"}
+                    {thread.role === "host" ? "You're hosting this Huddle" : "You joined this Huddle"}
                   </span>
                   {confirmedDate ? (
                     <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#EBF3F1] text-[#2F5D50] font-semibold">
