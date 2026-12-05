@@ -82,6 +82,7 @@ export async function initDb(retries = 12, delayMs = 2000): Promise<void> {
       format TEXT NOT NULL DEFAULT 'either' CHECK (format IN ('in-person', 'virtual', 'either')),
       location_or_link TEXT NOT NULL DEFAULT '',
       availability TEXT NOT NULL DEFAULT '',
+      max_members INTEGER NOT NULL DEFAULT 6 CHECK (max_members >= 2 AND max_members <= 6),
       status TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open', 'matched', 'closed')),
       created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     );
@@ -166,6 +167,8 @@ export async function initDb(retries = 12, delayMs = 2000): Promise<void> {
     ALTER TABLE users ADD COLUMN IF NOT EXISTS achievements JSONB NOT NULL DEFAULT '[]'::jsonb;
     ALTER TABLE conversation_members ADD COLUMN IF NOT EXISTS joined_message_id INTEGER NOT NULL DEFAULT 0;
     ALTER TABLE conversation_members ADD COLUMN IF NOT EXISTS last_read_message_id INTEGER NOT NULL DEFAULT 0;
+    ALTER TABLE posts ADD COLUMN IF NOT EXISTS max_members INTEGER NOT NULL DEFAULT 6;
+    UPDATE knowledge_dates SET status = 'confirmed', updated_at = NOW() WHERE status = 'proposed';
   `);
 
   // Graceful migration if an older 1-on-1 conversations table (with guest_id) exists
@@ -275,6 +278,7 @@ export function formatPost(row: QueryResultRow | undefined | null): Post | null 
     format: row.format as PostFormat,
     location_or_link: String(row.location_or_link || ""),
     availability: String(row.availability || ""),
+    max_members: Number(row.max_members || 6),
     status: row.status as PostStatus,
     created_at: row.created_at as Date | string,
   };

@@ -227,6 +227,9 @@ export default function MyPostsPage() {
               const requests = post.requests || [];
               const pendingCount = requests.filter((r) => r.status === "pending").length;
               const approvedCount = requests.filter((r) => r.status === "approved").length;
+              const maxMembers = post.max_members || 6;
+              const currentMembers = approvedCount + 1;
+              const isFull = currentMembers >= maxMembers;
 
               return (
                 <section
@@ -244,14 +247,12 @@ export default function MyPostsPage() {
                               : "bg-[#F0EAE0] text-[#7A7164]"
                           }`}
                         >
-                          {post.status === "open" ? "Open in Feed" : "Closed"}
+                          {post.status === "open" ? "Open in Feed" : isFull ? "Closed (Full)" : "Closed"}
                         </span>
-                        {approvedCount > 0 && (
-                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-[#F3EDE3] text-[#4A433A]">
-                            <Users className="w-3 h-3" />
-                            {approvedCount + 1} in group
-                          </span>
-                        )}
+                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-[#F3EDE3] text-[#4A433A]">
+                          <Users className="w-3 h-3" />
+                          {currentMembers}/{maxMembers} in group
+                        </span>
                         <span className="text-xs text-[#8C8275]">
                           Started {formatRelativeDate(post.created_at)}
                         </span>
@@ -272,9 +273,10 @@ export default function MyPostsPage() {
                         )}
                         <button
                           type="button"
-                          disabled={busyKey === `post-${post.id}`}
+                          disabled={busyKey === `post-${post.id}` || (post.status !== "open" && isFull)}
+                          title={post.status !== "open" && isFull ? "Huddle has reached max member capacity" : undefined}
                           onClick={() => handleTogglePostStatus(post)}
-                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#DED6C8] text-xs font-semibold text-[#574F45] hover:bg-[#FAF7F2]"
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#DED6C8] text-xs font-semibold text-[#574F45] hover:bg-[#FAF7F2] disabled:opacity-50"
                         >
                           {post.status === "open" ? (
                             <>
@@ -394,12 +396,17 @@ export default function MyPostsPage() {
                                   </button>
                                   <button
                                     type="button"
-                                    disabled={busyKey === `req-${req.id}`}
+                                    disabled={busyKey === `req-${req.id}` || isFull}
+                                    title={isFull ? `Group is full (${maxMembers}/${maxMembers})` : undefined}
                                     onClick={() => handleRespond(req.id, "approve")}
-                                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#2F5D50] hover:bg-[#254A40] text-white text-xs font-semibold shadow-xs transition-colors"
+                                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#2F5D50] hover:bg-[#254A40] text-white text-xs font-semibold shadow-xs transition-colors disabled:opacity-50"
                                   >
                                     <Check className="w-3.5 h-3.5" />
-                                    {approvedCount > 0 ? "Approve into Group" : "Approve & Open Group"}
+                                    {isFull
+                                      ? "Group Full"
+                                      : approvedCount > 0
+                                        ? "Approve into Group"
+                                        : "Approve & Open Group"}
                                   </button>
                                 </>
                               )}

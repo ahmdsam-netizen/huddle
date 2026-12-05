@@ -201,9 +201,10 @@ router.post("/", requireAuth, async (req: Request, res: Response) => {
       title,
       description,
       tags = [],
-      format = "either",
+      format = "virtual",
       location_or_link = "",
       availability = "",
+      max_members = 6,
     } = (req.body || {}) as {
       title?: string;
       description?: string;
@@ -211,6 +212,7 @@ router.post("/", requireAuth, async (req: Request, res: Response) => {
       format?: string;
       location_or_link?: string;
       availability?: string;
+      max_members?: unknown;
     };
 
     if (!title?.trim() || !description?.trim()) {
@@ -223,14 +225,25 @@ router.post("/", requireAuth, async (req: Request, res: Response) => {
       return;
     }
 
-    const validFormat = ["in-person", "virtual", "either"].includes(format) ? format : "either";
+    if (format && !["in-person", "virtual"].includes(format)) {
+      res.status(400).json({ error: "Format must be either 'virtual' or 'in-person'." });
+      return;
+    }
+
+    const parsedMax = Number(max_members ?? 6);
+    if (!Number.isInteger(parsedMax) || parsedMax < 2 || parsedMax > 6) {
+      res.status(400).json({ error: "Max people in a Huddle must be between 2 and 6." });
+      return;
+    }
+
+    const validFormat = format === "in-person" ? "in-person" : "virtual";
     const cleanTags = Array.isArray(tags)
       ? tags.map((t) => String(t).trim()).filter(Boolean).slice(0, 6)
       : [];
 
     const { rows } = await query(
-      `INSERT INTO posts (author_id, title, description, tags, format, location_or_link, availability)
-       VALUES ($1, $2, $3, $4::jsonb, $5, $6, $7)
+      `INSERT INTO posts (author_id, title, description, tags, format, location_or_link, availability, max_members)
+       VALUES ($1, $2, $3, $4::jsonb, $5, $6, $7, $8)
        RETURNING *`,
       [
         userId,
@@ -240,6 +253,7 @@ router.post("/", requireAuth, async (req: Request, res: Response) => {
         validFormat,
         location_or_link.trim(),
         availability.trim(),
+        parsedMax,
       ]
     );
 
@@ -271,7 +285,7 @@ router.patch("/:id", requireAuth, async (req: Request, res: Response) => {
       return;
     }
 
-    const { title, description, tags, format, location_or_link, availability, status } =
+    const { title, description, tags, format, location_or_link, availability, status, max_members } =
       (req.body || {}) as {
         title?: string;
         description?: string;
@@ -280,7 +294,30 @@ router.patch("/:id", requireAuth, async (req: Request, res: Response) => {
         location_or_link?: string;
         availability?: string;
         status?: string;
+        max_members?: unknown;
       };
+
+    const { rows: approvedCountRows } = await query<{ cnt: number }>(
+      "SELECT COUNT(*)::int AS cnt FROM huddle_requests WHERE post_id = $1 AND status = 'approved'",
+      [postId]
+    );
+    const currentMemberCount = Number(approvedCountRows[0]?.cnt || 0) + 1;
+
+    let nextMaxMembers = Number(existing.max_members || 6);
+    if (max_members !== undefined) {
+      const parsedMax = Number(max_members);
+      if (!Number.isInteger(parsedMax) || parsedMax < 2 || parsedMax > 6) {
+        res.status(400).json({ error: "Max people in a Huddle must be between 2 and 6." });
+        return;
+      }
+      if (parsedMax < currentMemberCount) {
+        res.status(400).json({
+          error: `Max people cannot be less than the current ${currentMemberCount} members in the group.`,
+        });
+        return;
+      }
+      nextMaxMembers = parsedMax;
+    }
 
     const nextTitle = title?.trim() ? title.trim() : String(existing.title);
     const nextDesc = description?.trim() ? description.trim() : String(existing.description);
@@ -288,7 +325,7 @@ router.patch("/:id", requireAuth, async (req: Request, res: Response) => {
       ? JSON.stringify(tags.map((t) => String(t).trim()).filter(Boolean).slice(0, 6))
       : JSON.stringify(safeJsonParse<string[]>(existing.tags, []));
     const nextFormat =
-      format && ["in-person", "virtual", "either"].includes(format)
+      format && ["in-person", "virtual"].includes(format)
         ? format
         : String(existing.format);
     const nextLoc =
@@ -297,15 +334,25 @@ router.patch("/:id", requireAuth, async (req: Request, res: Response) => {
         : String(existing.location_or_link);
     const nextAvail =
       typeof availability === "string" ? availability.trim() : String(existing.availability);
-    const nextStatus =
+    let nextStatus =
       status && ["open", "matched", "closed"].includes(status) ? status : String(existing.status);
+
+    if (nextStatus === "open" && currentMemberCount >= nextMaxMembers) {
+      res.status(400).json({
+        error: `This Huddle is already full (${currentMemberCount}/${nextMaxMembers} people).`,
+      });
+      return;
+    }
+    if (currentMemberCount >= nextMaxMembers) {
+      nextStatus = "closed";
+    }
 
     const { rows } = await query(
       `UPDATE posts
-       SET title = $1, description = $2, tags = $3::jsonb, format = $4, location_or_link = $5, availability = $6, status = $7
-       WHERE id = $8
+       SET title = $1, description = $2, tags = $3::jsonb, format = $4, location_or_link = $5, availability = $6, status = $7, max_members = $8
+       WHERE id = $9
        RETURNING *`,
-      [nextTitle, nextDesc, nextTags, nextFormat, nextLoc, nextAvail, nextStatus, postId]
+      [nextTitle, nextDesc, nextTags, nextFormat, nextLoc, nextAvail, nextStatus, nextMaxMembers, postId]
     );
 
     res.json({ post: formatPost(rows[0]) });

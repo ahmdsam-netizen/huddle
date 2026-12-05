@@ -17,6 +17,7 @@ interface AuthorizedConvo {
   post_tags: unknown;
   post_location_or_link: string;
   post_availability: string;
+  post_max_members: number;
   my_role: "host" | "member";
   joined_message_id: number;
   members: GroupMember[];
@@ -33,7 +34,8 @@ async function getAuthorizedConversation(
             p.format AS post_format,
             p.tags AS post_tags,
             p.location_or_link AS post_location_or_link,
-            p.availability AS post_availability
+            p.availability AS post_availability,
+            p.max_members AS post_max_members
      FROM conversations c
      JOIN posts p ON p.id = c.post_id
      WHERE c.id = $1`,
@@ -73,6 +75,7 @@ async function getAuthorizedConversation(
     post_tags: convo.post_tags,
     post_location_or_link: String(convo.post_location_or_link || ""),
     post_availability: String(convo.post_availability || ""),
+    post_max_members: Number(convo.post_max_members || 6),
     my_role: meRow.role as "host" | "member",
     joined_message_id: Number(meRow.joined_message_id || 0),
     members,
@@ -181,16 +184,17 @@ router.get("/", requireAuth, async (req: Request, res: Response) => {
                 JOIN users u ON u.id = cm2.user_id
                 WHERE cm2.conversation_id = c.id
               ) AS members,
-              (SELECT m.content FROM messages m WHERE m.conversation_id = c.id AND m.id > cm.joined_message_id ORDER BY m.id DESC LIMIT 1) AS last_message,
-              (SELECT m.metadata FROM messages m WHERE m.conversation_id = c.id AND m.id > cm.joined_message_id ORDER BY m.id DESC LIMIT 1) AS last_message_metadata,
-              (SELECT u2.name FROM messages m LEFT JOIN users u2 ON u2.id = m.sender_id WHERE m.conversation_id = c.id AND m.id > cm.joined_message_id ORDER BY m.id DESC LIMIT 1) AS last_message_sender_name,
-              (SELECT m.type FROM messages m WHERE m.conversation_id = c.id AND m.id > cm.joined_message_id ORDER BY m.id DESC LIMIT 1) AS last_message_type,
-              (SELECT m.created_at FROM messages m WHERE m.conversation_id = c.id AND m.id > cm.joined_message_id ORDER BY m.id DESC LIMIT 1) AS last_message_at,
+              (SELECT m.content FROM messages m WHERE m.conversation_id = c.id AND m.id > cm.joined_message_id AND m.type <> 'date_proposal' ORDER BY m.id DESC LIMIT 1) AS last_message,
+              (SELECT m.metadata FROM messages m WHERE m.conversation_id = c.id AND m.id > cm.joined_message_id AND m.type <> 'date_proposal' ORDER BY m.id DESC LIMIT 1) AS last_message_metadata,
+              (SELECT u2.name FROM messages m LEFT JOIN users u2 ON u2.id = m.sender_id WHERE m.conversation_id = c.id AND m.id > cm.joined_message_id AND m.type <> 'date_proposal' ORDER BY m.id DESC LIMIT 1) AS last_message_sender_name,
+              (SELECT m.type FROM messages m WHERE m.conversation_id = c.id AND m.id > cm.joined_message_id AND m.type <> 'date_proposal' ORDER BY m.id DESC LIMIT 1) AS last_message_type,
+              (SELECT m.created_at FROM messages m WHERE m.conversation_id = c.id AND m.id > cm.joined_message_id AND m.type <> 'date_proposal' ORDER BY m.id DESC LIMIT 1) AS last_message_at,
               (
                 SELECT COUNT(*)::int
                 FROM messages m
                 WHERE m.conversation_id = c.id
                   AND m.id > GREATEST(cm.last_read_message_id, cm.joined_message_id)
+                  AND m.type <> 'date_proposal'
                   AND (m.sender_id IS NULL OR m.sender_id <> $1)
               ) AS unseen_count,
               (SELECT kd.id FROM knowledge_dates kd WHERE kd.conversation_id = c.id ORDER BY kd.id DESC LIMIT 1) AS date_id,
@@ -201,7 +205,7 @@ router.get("/", requireAuth, async (req: Request, res: Response) => {
        FROM conversations c
        JOIN conversation_members cm ON cm.conversation_id = c.id AND cm.user_id = $1
        JOIN posts p ON p.id = c.post_id
-       ORDER BY COALESCE((SELECT m.created_at FROM messages m WHERE m.conversation_id = c.id AND m.id > cm.joined_message_id ORDER BY m.id DESC LIMIT 1), c.created_at) DESC, c.id DESC`,
+       ORDER BY COALESCE((SELECT m.created_at FROM messages m WHERE m.conversation_id = c.id AND m.id > cm.joined_message_id AND m.type <> 'date_proposal' ORDER BY m.id DESC LIMIT 1), c.created_at) DESC, c.id DESC`,
       [userId]
     );
 
@@ -279,7 +283,7 @@ router.get("/:id/messages", requireAuth, async (req: Request, res: Response) => 
       `SELECT m.*, u.name AS sender_name, u.avatar_color AS sender_avatar_color
        FROM messages m
        LEFT JOIN users u ON u.id = m.sender_id
-       WHERE m.conversation_id = $1 AND m.id > $2
+       WHERE m.conversation_id = $1 AND m.id > $2 AND m.type <> 'date_proposal'
        ORDER BY m.id ASC`,
       [convoId, convo.joined_message_id]
     );
@@ -332,6 +336,7 @@ router.get("/:id/messages", requireAuth, async (req: Request, res: Response) => 
           tags: safeJsonParse<string[]>(convo.post_tags, []),
           location_or_link: convo.post_location_or_link,
           availability: convo.post_availability,
+          max_members: convo.post_max_members,
         },
         members: convo.members,
       },
@@ -439,7 +444,7 @@ router.post("/:id/messages", requireAuth, async (req: Request, res: Response) =>
   }
 });
 
-// Host schedules or updates a Knowledge Date for members to vote on
+// Host sets or updates the meeting time (confirmed directly without a separate confirm step or chat card)
 router.post("/:id/date-proposal", requireAuth, async (req: Request, res: Response) => {
   try {
     const userId = req.user!.id;
@@ -448,13 +453,9 @@ router.post("/:id/date-proposal", requireAuth, async (req: Request, res: Respons
       res.status(400).json({ error: "Invalid conversation ID." });
       return;
     }
-    const { scheduled_at, format = "virtual", place_or_link = "", notes = "" } =
-      (req.body || {}) as {
-        scheduled_at?: string;
-        format?: string;
-        place_or_link?: string;
-        notes?: string;
-      };
+    const { scheduled_at } = (req.body || {}) as {
+      scheduled_at?: string;
+    };
 
     const convo = await getAuthorizedConversation(convoId, userId);
     if (!convo) {
@@ -466,7 +467,7 @@ router.post("/:id/date-proposal", requireAuth, async (req: Request, res: Respons
       return;
     }
     if (convo.my_role !== "host") {
-      res.status(403).json({ error: "Only the Huddle host can schedule the Knowledge Date." });
+      res.status(403).json({ error: "Only the Huddle host can set the meeting time." });
       return;
     }
 
@@ -475,105 +476,65 @@ router.post("/:id/date-proposal", requireAuth, async (req: Request, res: Respons
       return;
     }
 
-    const validFormat = format === "in-person" ? "in-person" : "virtual";
+    const trimmedScheduledAt = String(scheduled_at).trim();
 
     let createdDate!: QueryResultRow;
-    let createdMessage!: Message;
 
     await withTransaction(async (client) => {
-      await client.query(
-        "UPDATE knowledge_dates SET status = 'declined', updated_at = NOW() WHERE conversation_id = $1 AND status = 'proposed'",
+      const { rows: prevRows } = await client.query<{
+        format: string;
+        place_or_link: string;
+      }>(
+        "SELECT format, place_or_link FROM knowledge_dates WHERE conversation_id = $1 AND status IN ('proposed', 'confirmed') ORDER BY id DESC LIMIT 1",
         [convoId]
       );
+      const prev = prevRows[0];
+      const validFormat =
+        (prev?.format || convo.post_format) === "in-person" ? "in-person" : "virtual";
+      const resolvedPlace = String(
+        prev?.place_or_link || convo.post_location_or_link || ""
+      ).trim();
 
-      const { rows: priorMsgs } = await client.query(
-        "SELECT id, metadata FROM messages WHERE conversation_id = $1 AND type = 'date_proposal'",
+      await client.query(
+        "UPDATE knowledge_dates SET status = 'declined', updated_at = NOW() WHERE conversation_id = $1 AND status IN ('proposed', 'confirmed')",
         [convoId]
       );
-      for (const pm of priorMsgs) {
-        const meta = safeJsonParse<DateProposalMetadata>(pm.metadata, {});
-        if (meta.status === "proposed") {
-          meta.status = "declined";
-          await client.query("UPDATE messages SET metadata = $1::jsonb WHERE id = $2", [
-            JSON.stringify(meta),
-            pm.id,
-          ]);
-        }
-      }
 
       const { rows: dateRows } = await client.query(
         `INSERT INTO knowledge_dates (conversation_id, post_id, proposer_id, scheduled_at, format, place_or_link, notes, status)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, 'proposed')
+         VALUES ($1, $2, $3, $4, $5, $6, '', 'confirmed')
          RETURNING *`,
-        [
-          convoId,
-          convo.post_id,
-          userId,
-          String(scheduled_at).trim(),
-          validFormat,
-          place_or_link.trim(),
-          notes.trim(),
-        ]
+        [convoId, convo.post_id, userId, trimmedScheduledAt, validFormat, resolvedPlace]
       );
 
       createdDate = dateRows[0];
 
-      const metadata: DateProposalMetadata = {
-        date_id: Number(createdDate.id),
-        scheduled_at: String(createdDate.scheduled_at),
-        format: createdDate.format as "in-person" | "virtual",
-        place_or_link: String(createdDate.place_or_link),
-        notes: String(createdDate.notes),
-        status: "proposed",
-        proposer_name: req.user!.name,
-      };
-
-      const { rows: msgRows } = await client.query(
-        `INSERT INTO messages (conversation_id, sender_id, content, type, metadata)
-         VALUES ($1, $2, 'Proposed a Knowledge Date', 'date_proposal', $3::jsonb)
-         RETURNING *`,
-        [convoId, userId, JSON.stringify(metadata)]
-      );
-
-      createdMessage = formatMessageRow(
-        {
-          ...msgRows[0],
-          sender_name: req.user!.name,
-          sender_avatar_color: req.user!.avatar_color,
-        },
-        userId
-      );
-
-      await client.query(
-        `UPDATE conversation_members
-         SET last_read_message_id = GREATEST(last_read_message_id, $1)
-         WHERE conversation_id = $2 AND user_id = $3`,
-        [createdMessage.id, convoId, userId]
-      );
+      await client.query("UPDATE posts SET availability = $1 WHERE id = $2", [
+        trimmedScheduledAt,
+        convo.post_id,
+      ]);
     });
 
     const io = req.app.get("io") as Server | undefined;
     if (io) {
-      io.to(`conversation:${convoId}`).emit("message:new", createdMessage);
       io.to(`conversation:${convoId}`).emit("date:updated", {
         conversation_id: convoId,
         knowledge_date: createdDate,
       });
       for (const m of convo.members) {
         if (m.id !== userId) {
-          io.to(`user:${m.id}`).emit("notification:message", {
+          io.to(`user:${m.id}`).emit("date:updated", {
             conversation_id: convoId,
-            message: createdMessage,
-            sender_name: req.user!.name,
+            knowledge_date: createdDate,
           });
         }
       }
     }
 
-    res.status(201).json({ knowledge_date: createdDate, message: createdMessage });
+    res.status(201).json({ knowledge_date: createdDate });
   } catch (err) {
-    console.error("Propose date error:", err);
-    res.status(500).json({ error: "Failed to propose Knowledge Date." });
+    console.error("Set host time error:", err);
+    res.status(500).json({ error: "Failed to save meeting time." });
   }
 });
 
