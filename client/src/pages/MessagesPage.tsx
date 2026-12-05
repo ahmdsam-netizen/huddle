@@ -25,7 +25,6 @@ import type {
   ConversationDetail,
   ConversationSummary,
   KnowledgeDate,
-  KnowledgeDateFormat,
   Message,
 } from "../types";
 
@@ -36,6 +35,46 @@ function getDefaultDateTimeInput(): string {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(
     d.getHours()
   )}:${pad(d.getMinutes())}`;
+}
+
+function MeetingMetaRows({
+  format,
+  placeOrLink,
+}: {
+  format: "in-person" | "virtual";
+  placeOrLink: string;
+}) {
+  return (
+    <>
+      <div className="flex items-start gap-2.5">
+        {format === "in-person" ? (
+          <Coffee className="w-4 h-4 text-[#B34B2D] mt-0.5 shrink-0" />
+        ) : (
+          <Globe className="w-4 h-4 text-[#2F5D50] mt-0.5 shrink-0" />
+        )}
+        <div>
+          <p className="text-[11px] font-semibold uppercase tracking-wider text-[#7A7164]">
+            Mode
+          </p>
+          <p className="font-medium text-[#1F1D1A]">
+            {format === "in-person" ? "In-Person" : "Virtual"}
+          </p>
+        </div>
+      </div>
+
+      <div className="flex items-start gap-2.5">
+        <MapPin className="w-4 h-4 text-[#7A7164] mt-0.5 shrink-0" />
+        <div className="min-w-0">
+          <p className="text-[11px] font-semibold uppercase tracking-wider text-[#7A7164]">
+            {format === "in-person" ? "Location" : "Platform / Meetup Link"}
+          </p>
+          <p className="font-medium text-[#1F1D1A] break-all">
+            {placeOrLink || "Not specified"}
+          </p>
+        </div>
+      </div>
+    </>
+  );
 }
 
 export default function MessagesPage() {
@@ -58,10 +97,8 @@ export default function MessagesPage() {
   const [sending, setSending] = useState(false);
 
   const [showScheduleModal, setShowScheduleModal] = useState(false);
+  const [showDetailsModal, setShowDetailsModal] = useState(false);
   const [propDate, setPropDate] = useState(getDefaultDateTimeInput);
-  const [propFormat, setPropFormat] = useState<KnowledgeDateFormat>("virtual");
-  const [propPlace, setPropPlace] = useState("");
-  const [propNotes, setPropNotes] = useState("");
   const [submittingProp, setSubmittingProp] = useState(false);
   const [error, setError] = useState("");
 
@@ -118,21 +155,11 @@ export default function MessagesPage() {
         const activeKd = (data.knowledge_dates || []).find(
           (d) => d.status === "confirmed" || d.status === "proposed"
         );
-        if (activeKd) {
-          setPropFormat(activeKd.format === "in-person" ? "in-person" : "virtual");
-          setPropPlace(activeKd.place_or_link || "");
-          if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(activeKd.scheduled_at || "")) {
-            setPropDate(activeKd.scheduled_at);
-          }
-          setPropNotes(activeKd.notes || "");
-        } else if (data.conversation?.post) {
-          const pf = data.conversation.post.format;
-          setPropFormat(pf === "in-person" ? "in-person" : "virtual");
-          setPropPlace(data.conversation.post.location_or_link || "");
-          if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(data.conversation.post.availability || "")) {
-            setPropDate(data.conversation.post.availability);
-          }
-          setPropNotes("");
+        const initialDate = activeKd?.scheduled_at || data.conversation?.post?.availability || "";
+        if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(initialDate)) {
+          setPropDate(initialDate);
+        } else {
+          setPropDate(getDefaultDateTimeInput());
         }
         await loadConversations();
         await refreshBadges();
@@ -254,9 +281,6 @@ export default function MessagesPage() {
         method: "POST",
         body: JSON.stringify({
           scheduled_at: propDate,
-          format: propFormat,
-          place_or_link: propPlace,
-          notes: propNotes,
         }),
       });
       setShowScheduleModal(false);
@@ -274,7 +298,6 @@ export default function MessagesPage() {
   const hostFormat =
     activeDate?.format || (thread?.post.format === "in-person" ? "in-person" : "virtual");
   const hostPlaceOrLink = activeDate?.place_or_link || thread?.post.location_or_link || "";
-  const hostNotes = activeDate?.notes || "";
   const unseenGroupsCount = conversations.filter((c) => c.has_unseen).length;
   const isHost = thread?.role === "host";
 
@@ -460,7 +483,7 @@ export default function MessagesPage() {
                         </h2>
                         <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#F3EDE3] text-[10px] font-semibold uppercase tracking-wide text-[#6D6458] whitespace-nowrap shrink-0">
                           <Users className="w-3 h-3" />
-                          {thread.members.length}
+                          {thread.members.length}/{thread.post.max_members || 6}
                         </span>
                       </div>
 
@@ -487,7 +510,7 @@ export default function MessagesPage() {
                     </div>
                   </div>
 
-                  {isHost && (
+                  {isHost ? (
                     <button
                       type="button"
                       onClick={() => setShowScheduleModal(true)}
@@ -496,45 +519,15 @@ export default function MessagesPage() {
                       <Calendar className="w-3.5 h-3.5" />
                       <span>{hostTimeValue ? "Edit Host Time" : "Set Host Time"}</span>
                     </button>
-                  )}
-                </div>
-
-                {/* Host Time Bar */}
-                <div className="px-3.5 py-2.5 rounded-xl bg-[#FAF7F2] border border-[#EAE2D6] flex flex-wrap items-center justify-between gap-3">
-                  {hostTimeValue ? (
-                    <div className="flex flex-wrap items-center gap-2 text-xs min-w-0">
-                      <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold uppercase tracking-wide bg-[#EBF3F1] text-[#2F5D50] inline-flex items-center gap-1">
-                        <CalendarCheck className="w-3 h-3" />
-                        Host Time
-                      </span>
-                      <span className="font-semibold text-[#1F1D1A] inline-flex items-center gap-1">
-                        <Clock className="w-3.5 h-3.5 text-[#7A7164]" />
-                        {formatAvailability(hostTimeValue)}
-                      </span>
-                      <span className="text-[#6D6458] inline-flex items-center gap-1">
-                        ·{" "}
-                        {hostFormat === "in-person" ? (
-                          <Coffee className="w-3 h-3 text-[#7A7164]" />
-                        ) : (
-                          <Globe className="w-3 h-3 text-[#7A7164]" />
-                        )}
-                        {hostFormat === "in-person" ? "In-Person" : "Virtual"}
-                      </span>
-                      {hostPlaceOrLink && (
-                        <span className="text-[#6D6458] truncate max-w-[240px]">
-                          · {hostPlaceOrLink}
-                        </span>
-                      )}
-                      {hostNotes && (
-                        <span className="text-[#7A7164] truncate max-w-[260px]" title={hostNotes}>
-                          · {hostNotes}
-                        </span>
-                      )}
-                    </div>
                   ) : (
-                    <span className="text-xs text-[#6D6458]">
-                      Host hasn&apos;t set a meeting time yet.
-                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setShowDetailsModal(true)}
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#F3EDE3] hover:bg-[#E7DFD1] text-[#1F1D1A] text-xs font-semibold transition-colors shrink-0 whitespace-nowrap"
+                    >
+                      <Calendar className="w-3.5 h-3.5 text-[#C85A3A]" />
+                      <span>Host Time</span>
+                    </button>
                   )}
                 </div>
               </div>
@@ -621,15 +614,15 @@ export default function MessagesPage() {
         </section>
       </div>
 
-      {/* Host-Only Schedule Date Modal */}
+      {/* Host-Only Edit Date & Time Modal */}
       {showScheduleModal && isHost && (
         <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex items-center justify-center p-4">
           <div className="bg-[#FFFDF9] border border-[#E8E1D5] rounded-2xl w-full max-w-md p-6 shadow-xl space-y-4">
             <div className="flex items-center justify-between">
               <div>
-                <h2 className="font-display text-2xl font-semibold">Host Time</h2>
+                <h2 className="font-display text-2xl font-semibold">Edit Host Time</h2>
                 <p className="text-xs text-[#6D6458]">
-                  Set the meeting time for this Huddle group ({thread?.members.length} members).
+                  Update the meeting date and time for this Huddle group ({thread?.members.length} members).
                 </p>
               </div>
               <button
@@ -642,6 +635,10 @@ export default function MessagesPage() {
             </div>
 
             <form onSubmit={handleScheduleDate} className="space-y-4">
+              <div className="space-y-3 rounded-xl bg-[#FAF7F2] border border-[#EAE2D6] p-4 text-sm">
+                <MeetingMetaRows format={hostFormat} placeOrLink={hostPlaceOrLink} />
+              </div>
+
               <div>
                 <label className="block text-xs font-semibold uppercase tracking-wider text-[#6D6458] mb-1.5">
                   Date &amp; Time
@@ -652,66 +649,6 @@ export default function MessagesPage() {
                   value={propDate}
                   onChange={(e) => setPropDate(e.target.value)}
                   className="w-full px-3.5 py-2.5 rounded-xl border border-[#DED6C8] bg-white text-sm focus:outline-none focus:ring-2 focus:ring-[#C85A3A]/30"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold uppercase tracking-wider text-[#6D6458] mb-1.5">
-                  Format
-                </label>
-                <div className="grid grid-cols-2 gap-2">
-                  {(
-                    [
-                      { value: "virtual", label: "Virtual Call" },
-                      { value: "in-person", label: "In-Person Coffee" },
-                    ] as const
-                  ).map((opt) => (
-                    <button
-                      key={opt.value}
-                      type="button"
-                      onClick={() => setPropFormat(opt.value)}
-                      className={`py-2 rounded-xl border text-xs font-semibold ${
-                        propFormat === opt.value
-                          ? "bg-[#1F1D1A] text-white border-[#1F1D1A]"
-                          : "bg-white text-[#574F45] border-[#DED6C8]"
-                      }`}
-                    >
-                      {opt.label}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold uppercase tracking-wider text-[#6D6458] mb-1.5">
-                  {propFormat === "in-person" ? "Cafe / Spot" : "Video Link / Platform"}
-                </label>
-                <div className="relative">
-                  <MapPin className="w-4 h-4 text-[#8C8275] absolute left-3 top-1/2 -translate-y-1/2" />
-                  <input
-                    type="text"
-                    value={propPlace}
-                    onChange={(e) => setPropPlace(e.target.value)}
-                    placeholder={
-                      propFormat === "in-person"
-                        ? "e.g. Blue Tokai, Indiranagar"
-                        : "e.g. https://meet.google.com/..."
-                    }
-                    className="w-full pl-9 pr-3.5 py-2.5 rounded-xl border border-[#DED6C8] bg-white text-sm focus:outline-none focus:ring-2 focus:ring-[#C85A3A]/30"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold uppercase tracking-wider text-[#6D6458] mb-1.5">
-                  Quick Agenda / Notes (optional)
-                </label>
-                <textarea
-                  rows={2}
-                  value={propNotes}
-                  onChange={(e) => setPropNotes(e.target.value)}
-                  placeholder="e.g. 45 min coffee chat — let's bring a notebook!"
-                  className="w-full px-3.5 py-2 rounded-xl border border-[#DED6C8] bg-white text-sm focus:outline-none focus:ring-2 focus:ring-[#C85A3A]/30"
                 />
               </div>
 
@@ -732,6 +669,55 @@ export default function MessagesPage() {
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* Member Meeting Details Modal */}
+      {showDetailsModal && !isHost && (
+        <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-[#FFFDF9] border border-[#E8E1D5] rounded-2xl w-full max-w-md p-6 shadow-xl space-y-4">
+            <div className="flex items-center justify-between">
+              <div>
+                <h2 className="font-display text-2xl font-semibold">Host Time &amp; Details</h2>
+                <p className="text-xs text-[#6D6458]">
+                  Meeting details set by the Huddle host.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowDetailsModal(false)}
+                className="p-1.5 rounded-lg hover:bg-[#F3EDE3]"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="space-y-3 rounded-xl bg-[#FAF7F2] border border-[#EAE2D6] p-4 text-sm">
+              <div className="flex items-start gap-2.5">
+                <Clock className="w-4 h-4 text-[#7A7164] mt-0.5 shrink-0" />
+                <div>
+                  <p className="text-[11px] font-semibold uppercase tracking-wider text-[#7A7164]">
+                    Date &amp; Time
+                  </p>
+                  <p className="font-semibold text-[#1F1D1A]">
+                    {hostTimeValue ? formatAvailability(hostTimeValue) : "Not set yet"}
+                  </p>
+                </div>
+              </div>
+
+              <MeetingMetaRows format={hostFormat} placeOrLink={hostPlaceOrLink} />
+            </div>
+
+            <div className="flex justify-end pt-1">
+              <button
+                type="button"
+                onClick={() => setShowDetailsModal(false)}
+                className="px-4 py-2 rounded-xl bg-[#1F1D1A] hover:bg-[#332F2A] text-white text-xs font-semibold"
+              >
+                Close
+              </button>
+            </div>
           </div>
         </div>
       )}

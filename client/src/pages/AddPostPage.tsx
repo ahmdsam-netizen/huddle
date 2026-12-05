@@ -1,11 +1,10 @@
 import { useState, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
-import { Plus, X, Sparkles, Clock, MapPin, Send } from "lucide-react";
+import { Plus, X, Sparkles, Clock, MapPin, Send, Globe, Coffee, Link2, Users } from "lucide-react";
 import { apiFetch, formatAvailability } from "../lib/api";
 import { useAuth } from "../context/AuthContext";
 import Avatar from "../components/Avatar";
 import FormatBadge from "../components/FormatBadge";
-import type { PostFormat } from "../types";
 
 const SUGGESTED_TAGS = [
   "System Design",
@@ -26,13 +25,17 @@ export default function AddPostPage() {
 
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
-  const [format, setFormat] = useState<PostFormat>("either");
-  const [locationOrLink, setLocationOrLink] = useState("");
+  const [format, setFormat] = useState<"virtual" | "in-person">("virtual");
+  const [virtualLink, setVirtualLink] = useState("");
+  const [inPersonLocation, setInPersonLocation] = useState("");
   const [availability, setAvailability] = useState("");
+  const [maxMembers, setMaxMembers] = useState<number>(6);
   const [tags, setTags] = useState<string[]>([]);
   const [tagInput, setTagInput] = useState("");
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
+
+  const locationOrLink = format === "virtual" ? virtualLink : inPersonLocation;
 
   const addTag = (raw: string) => {
     const clean = raw.trim().replace(/^#/, "");
@@ -54,6 +57,10 @@ export default function AddPostPage() {
       setError("Please choose your preferred date and time for this Huddle.");
       return;
     }
+    if (!Number.isInteger(maxMembers) || maxMembers < 2 || maxMembers > 6) {
+      setError("Max people in a Huddle must be between 2 and 6.");
+      return;
+    }
     setSubmitting(true);
     try {
       await apiFetch("/posts", {
@@ -64,6 +71,7 @@ export default function AddPostPage() {
           format,
           location_or_link: locationOrLink,
           availability,
+          max_members: maxMembers,
           tags,
         }),
       });
@@ -128,46 +136,82 @@ export default function AddPostPage() {
 
           <div>
             <label className="block text-xs font-semibold uppercase tracking-wider text-[#6D6458] mb-2">
-              Preferred Format
+              Huddle Format *
             </label>
-            <div className="grid grid-cols-3 gap-2.5">
+            <div className="grid grid-cols-2 gap-2.5">
               {(
                 [
-                  { value: "either", label: "Either" },
-                  { value: "virtual", label: "Virtual Call" },
-                  { value: "in-person", label: "In-Person" },
+                  { value: "virtual", label: "Virtual", icon: Globe },
+                  { value: "in-person", label: "In-Person", icon: Coffee },
                 ] as const
-              ).map((opt) => (
-                <button
-                  key={opt.value}
-                  type="button"
-                  onClick={() => setFormat(opt.value)}
-                  className={`py-2.5 px-3 rounded-xl border text-xs sm:text-sm font-semibold transition-all ${
-                    format === opt.value
-                      ? "bg-[#1F1D1A] text-white border-[#1F1D1A]"
-                      : "bg-white text-[#574F45] border-[#DED6C8] hover:bg-[#FAF7F2]"
-                  }`}
-                >
-                  {opt.label}
-                </button>
-              ))}
+              ).map((opt) => {
+                const Icon = opt.icon;
+                return (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    onClick={() => setFormat(opt.value)}
+                    className={`py-2.5 px-3 rounded-xl border text-xs sm:text-sm font-semibold transition-all inline-flex items-center justify-center gap-2 ${
+                      format === opt.value
+                        ? "bg-[#1F1D1A] text-white border-[#1F1D1A]"
+                        : "bg-white text-[#574F45] border-[#DED6C8] hover:bg-[#FAF7F2]"
+                    }`}
+                  >
+                    <Icon className="w-4 h-4" />
+                    {opt.label}
+                  </button>
+                );
+              })}
             </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div>
-              <label className="block text-xs font-semibold uppercase tracking-wider text-[#6D6458] mb-1.5">
-                Where / Platform
-              </label>
-              <input
-                type="text"
-                value={locationOrLink}
-                onChange={(e) => setLocationOrLink(e.target.value)}
-                placeholder="e.g. Koramangala Cafe or Google Meet"
-                className="w-full px-3.5 py-2.5 rounded-xl border border-[#DED6C8] bg-white text-sm focus:outline-none focus:ring-2 focus:ring-[#C85A3A]/30"
-              />
+          {format === "virtual" ? (
+            <div className="rounded-xl border border-[#CFE3DD] bg-[#F4F9F7] p-4 space-y-2">
+              <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-[#2F5D50]">
+                <Globe className="w-3.5 h-3.5" />
+                Virtual Meetup
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-[#3E3831] mb-1.5">
+                  Meetup Link
+                </label>
+                <div className="relative">
+                  <Link2 className="w-4 h-4 text-[#6D857E] absolute left-3 top-1/2 -translate-y-1/2" />
+                  <input
+                    type="text"
+                    value={virtualLink}
+                    onChange={(e) => setVirtualLink(e.target.value)}
+                    placeholder="e.g. https://meet.google.com/abc-defg-hij"
+                    className="w-full pl-9 pr-3.5 py-2.5 rounded-xl border border-[#CFE3DD] bg-white text-sm focus:outline-none focus:ring-2 focus:ring-[#2F5D50]/30"
+                  />
+                </div>
+              </div>
             </div>
+          ) : (
+            <div className="rounded-xl border border-[#F2C6B6] bg-[#FDF6F2] p-4 space-y-2">
+              <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-[#B34B2D]">
+                <Coffee className="w-3.5 h-3.5" />
+                In-Person Meetup
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-[#3E3831] mb-1.5">
+                  Location
+                </label>
+                <div className="relative">
+                  <MapPin className="w-4 h-4 text-[#9A8F80] absolute left-3 top-1/2 -translate-y-1/2" />
+                  <input
+                    type="text"
+                    value={inPersonLocation}
+                    onChange={(e) => setInPersonLocation(e.target.value)}
+                    placeholder="e.g. Blue Tokai Coffee, Indiranagar"
+                    className="w-full pl-9 pr-3.5 py-2.5 rounded-xl border border-[#F2C6B6] bg-white text-sm focus:outline-none focus:ring-2 focus:ring-[#C85A3A]/30"
+                  />
+                </div>
+              </div>
+            </div>
+          )}
 
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label className="block text-xs font-semibold uppercase tracking-wider text-[#6D6458] mb-1.5">
                 Preferred Date &amp; Time *
@@ -179,6 +223,31 @@ export default function AddPostPage() {
                 onChange={(e) => setAvailability(e.target.value)}
                 className="w-full px-3.5 py-2.5 rounded-xl border border-[#DED6C8] bg-white text-sm focus:outline-none focus:ring-2 focus:ring-[#C85A3A]/30"
               />
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold uppercase tracking-wider text-[#6D6458] mb-1.5">
+                Max People in Huddle (2–6) *
+              </label>
+              <div className="grid grid-cols-5 gap-1.5">
+                {[2, 3, 4, 5, 6].map((count) => (
+                  <button
+                    key={count}
+                    type="button"
+                    onClick={() => setMaxMembers(count)}
+                    className={`py-2.5 rounded-xl border text-xs sm:text-sm font-semibold transition-all ${
+                      maxMembers === count
+                        ? "bg-[#1F1D1A] text-white border-[#1F1D1A]"
+                        : "bg-white text-[#574F45] border-[#DED6C8] hover:bg-[#FAF7F2]"
+                    }`}
+                  >
+                    {count}
+                  </button>
+                ))}
+              </div>
+              <p className="text-[11px] text-[#7A7164] mt-1.5">
+                Includes you as host. Auto-closes once {maxMembers} people join.
+              </p>
             </div>
           </div>
 
@@ -307,14 +376,27 @@ export default function AddPostPage() {
 
             <div className="flex flex-wrap gap-4 text-xs text-[#6D6458] pb-4 border-b border-[#EFE9DE]">
               <span className="inline-flex items-center gap-1.5">
-                <MapPin className="w-3.5 h-3.5 text-[#9A8F80]" />
-                {locationOrLink.trim() || "Location or call link"}
+                {format === "virtual" ? (
+                  <>
+                    <Link2 className="w-3.5 h-3.5 text-[#2F5D50]" />
+                    {virtualLink.trim() || "Meetup link"}
+                  </>
+                ) : (
+                  <>
+                    <MapPin className="w-3.5 h-3.5 text-[#B34B2D]" />
+                    {inPersonLocation.trim() || "Meeting location"}
+                  </>
+                )}
               </span>
               <span className="inline-flex items-center gap-1.5">
                 <Clock className="w-3.5 h-3.5 text-[#9A8F80]" />
                 {availability.trim()
                   ? formatAvailability(availability)
                   : "Select preferred date & time"}
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <Users className="w-3.5 h-3.5 text-[#9A8F80]" />
+                Up to {maxMembers} people
               </span>
             </div>
 

@@ -370,8 +370,8 @@ export async function seedIfEmpty(): Promise<void> {
         "Coffee & Deep Dive: Designing Resilient Rate Limiters",
         "I've been building a multi-region token bucket rate limiter in Redis + Lua. Would love to meet folks curious about distributed state, race conditions, or trade notes on how you handle abuse protection in your apps!",
         JSON.stringify(["System Design", "Redis", "Backend"]),
-        "either",
-        "Indiranagar Third Wave or Google Meet",
+        "in-person",
+        "Indiranagar Third Wave",
         "Weekdays after 6 PM or Saturday morning",
         "open",
       ])
@@ -406,8 +406,8 @@ export async function seedIfEmpty(): Promise<void> {
       "Tactile UI Craft: Micro-interactions That Feel Effortless",
       "Let's pull up a few favorite apps and dissect why their transitions, spring physics, and keyboard shortcuts feel so crisp. Bring any UI you're polishing!",
       JSON.stringify(["Frontend", "Design Systems", "React"]),
-      "either",
-      "SoHo Cafe or Tuple / Meet",
+      "in-person",
+      "SoHo Cafe",
       "Wednesday or Friday mornings",
       "open",
     ]);

@@ -33,6 +33,18 @@ router.post("/posts/:postId/requests", requireAuth, async (req: Request, res: Re
       return;
     }
 
+    const { rows: approvedCountRows } = await query<{ cnt: number }>(
+      "SELECT COUNT(*)::int AS cnt FROM huddle_requests WHERE post_id = $1 AND status = 'approved'",
+      [postId]
+    );
+    const maxMembers = Number(post.max_members || 6);
+    if (Number(approvedCountRows[0]?.cnt || 0) + 1 >= maxMembers) {
+      res.status(400).json({
+        error: `This Huddle is already full (${maxMembers}/${maxMembers} people).`,
+      });
+      return;
+    }
+
     const { rows: existingRows } = await query(
       "SELECT * FROM huddle_requests WHERE post_id = $1 AND requester_id = $2",
       [postId, userId]
@@ -192,8 +204,28 @@ router.patch("/requests/:id/respond", requireAuth, async (req: Request, res: Res
     let conversationId: number | null = null;
     let joinSystemMsg: Record<string, unknown> | null = null;
     let memberIds: number[] = [];
+    let postAutoClosed = false;
+    let limitError: string | null = null;
 
     await withTransaction(async (client) => {
+      if (nextStatus === "approved" && row.status !== "approved") {
+        const { rows: postLockRows } = await client.query<{ max_members: number }>(
+          "SELECT max_members FROM posts WHERE id = $1 FOR UPDATE",
+          [row.post_id]
+        );
+        const maxMembers = Number(postLockRows[0]?.max_members || 6);
+        const { rows: approvedCountRows } = await client.query<{ cnt: number }>(
+          "SELECT COUNT(*)::int AS cnt FROM huddle_requests WHERE post_id = $1 AND status = 'approved'",
+          [row.post_id]
+        );
+        const currentPeople = Number(approvedCountRows[0]?.cnt || 0) + 1;
+        if (currentPeople >= maxMembers) {
+          await client.query("UPDATE posts SET status = 'closed' WHERE id = $1", [row.post_id]);
+          limitError = `This Huddle has reached its maximum limit of ${maxMembers} people.`;
+          return;
+        }
+      }
+
       await client.query(
         "UPDATE huddle_requests SET status = $1, updated_at = NOW() WHERE id = $2",
         [nextStatus, requestId]
@@ -278,8 +310,23 @@ router.patch("/requests/:id/respond", requireAuth, async (req: Request, res: Res
           [conversationId]
         );
         memberIds = memRes.rows.map((m) => Number(m.user_id));
+
+        const { rows: postCapRows } = await client.query<{ max_members: number }>(
+          "SELECT max_members FROM posts WHERE id = $1",
+          [row.post_id]
+        );
+        const maxMembers = Number(postCapRows[0]?.max_members || 6);
+        if (memberIds.length >= maxMembers) {
+          await client.query("UPDATE posts SET status = 'closed' WHERE id = $1", [row.post_id]);
+          postAutoClosed = true;
+        }
       }
     });
+
+    if (limitError) {
+      res.status(400).json({ error: limitError });
+      return;
+    }
 
     const io = req.app.get("io") as Server | undefined;
     if (io) {
@@ -291,6 +338,9 @@ router.patch("/requests/:id/respond", requireAuth, async (req: Request, res: Res
       };
       io.to(`user:${row.requester_id}`).emit("request:updated", payload);
       io.to(`user:${row.author_id}`).emit("request:updated", payload);
+      if (postAutoClosed) {
+        io.emit("post:updated", { post_id: Number(row.post_id), status: "closed" });
+      }
       if (conversationId) {
         if (joinSystemMsg) {
           io.to(`conversation:${conversationId}`).emit("message:new", joinSystemMsg);

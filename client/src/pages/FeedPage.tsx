@@ -11,6 +11,7 @@ import {
   Send,
   X,
   PlusCircle,
+  Globe,
 } from "lucide-react";
 import { apiFetch, formatAvailability, formatRelativeDate } from "../lib/api";
 import { useAuth } from "../context/AuthContext";
@@ -61,8 +62,10 @@ export default function FeedPage() {
     if (!socket) return;
     const onUpdated = () => loadPosts();
     socket.on("request:updated", onUpdated);
+    socket.on("post:updated", onUpdated);
     return () => {
       socket.off("request:updated", onUpdated);
+      socket.off("post:updated", onUpdated);
     };
   }, [socket, loadPosts]);
 
@@ -163,7 +166,6 @@ export default function FeedPage() {
               { value: "", label: "All Formats" },
               { value: "virtual", label: "Virtual" },
               { value: "in-person", label: "In-Person" },
-              { value: "either", label: "Either" },
             ].map((opt) => (
               <button
                 key={opt.value || "all"}
@@ -311,7 +313,11 @@ export default function FeedPage() {
                 <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-[#6D6458] pb-4 border-b border-[#EFE9DE]">
                   {post.location_or_link && (
                     <span className="inline-flex items-center gap-1.5">
-                      <MapPin className="w-3.5 h-3.5 text-[#9A8F80]" />
+                      {post.format === "virtual" ? (
+                        <Globe className="w-3.5 h-3.5 text-[#2F5D50]" />
+                      ) : (
+                        <MapPin className="w-3.5 h-3.5 text-[#B34B2D]" />
+                      )}
                       {post.location_or_link}
                     </span>
                   )}
@@ -323,11 +329,8 @@ export default function FeedPage() {
                   )}
                   <span className="inline-flex items-center gap-1.5">
                     <Users className="w-3.5 h-3.5 text-[#9A8F80]" />
-                    {post.approved_count > 0
-                      ? `${post.approved_count + 1} in group · ${post.request_count} interested`
-                      : post.request_count === 0
-                        ? "Be the first to say Count Me In"
-                        : `${post.request_count} interested`}
+                    {post.approved_count + 1}/{post.max_members || 6} in group
+                    {post.request_count > 0 ? ` · ${post.request_count} interested` : ""}
                   </span>
                 </div>
 

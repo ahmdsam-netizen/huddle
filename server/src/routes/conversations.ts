@@ -17,6 +17,7 @@ interface AuthorizedConvo {
   post_tags: unknown;
   post_location_or_link: string;
   post_availability: string;
+  post_max_members: number;
   my_role: "host" | "member";
   joined_message_id: number;
   members: GroupMember[];
@@ -33,7 +34,8 @@ async function getAuthorizedConversation(
             p.format AS post_format,
             p.tags AS post_tags,
             p.location_or_link AS post_location_or_link,
-            p.availability AS post_availability
+            p.availability AS post_availability,
+            p.max_members AS post_max_members
      FROM conversations c
      JOIN posts p ON p.id = c.post_id
      WHERE c.id = $1`,
@@ -73,6 +75,7 @@ async function getAuthorizedConversation(
     post_tags: convo.post_tags,
     post_location_or_link: String(convo.post_location_or_link || ""),
     post_availability: String(convo.post_availability || ""),
+    post_max_members: Number(convo.post_max_members || 6),
     my_role: meRow.role as "host" | "member",
     joined_message_id: Number(meRow.joined_message_id || 0),
     members,
@@ -333,6 +336,7 @@ router.get("/:id/messages", requireAuth, async (req: Request, res: Response) => 
           tags: safeJsonParse<string[]>(convo.post_tags, []),
           location_or_link: convo.post_location_or_link,
           availability: convo.post_availability,
+          max_members: convo.post_max_members,
         },
         members: convo.members,
       },
@@ -449,13 +453,9 @@ router.post("/:id/date-proposal", requireAuth, async (req: Request, res: Respons
       res.status(400).json({ error: "Invalid conversation ID." });
       return;
     }
-    const { scheduled_at, format = "virtual", place_or_link = "", notes = "" } =
-      (req.body || {}) as {
-        scheduled_at?: string;
-        format?: string;
-        place_or_link?: string;
-        notes?: string;
-      };
+    const { scheduled_at } = (req.body || {}) as {
+      scheduled_at?: string;
+    };
 
     const convo = await getAuthorizedConversation(convoId, userId);
     if (!convo) {
@@ -476,12 +476,25 @@ router.post("/:id/date-proposal", requireAuth, async (req: Request, res: Respons
       return;
     }
 
-    const validFormat = format === "in-person" ? "in-person" : "virtual";
     const trimmedScheduledAt = String(scheduled_at).trim();
 
     let createdDate!: QueryResultRow;
 
     await withTransaction(async (client) => {
+      const { rows: prevRows } = await client.query<{
+        format: string;
+        place_or_link: string;
+      }>(
+        "SELECT format, place_or_link FROM knowledge_dates WHERE conversation_id = $1 AND status IN ('proposed', 'confirmed') ORDER BY id DESC LIMIT 1",
+        [convoId]
+      );
+      const prev = prevRows[0];
+      const validFormat =
+        (prev?.format || convo.post_format) === "in-person" ? "in-person" : "virtual";
+      const resolvedPlace = String(
+        prev?.place_or_link || convo.post_location_or_link || ""
+      ).trim();
+
       await client.query(
         "UPDATE knowledge_dates SET status = 'declined', updated_at = NOW() WHERE conversation_id = $1 AND status IN ('proposed', 'confirmed')",
         [convoId]
@@ -489,17 +502,9 @@ router.post("/:id/date-proposal", requireAuth, async (req: Request, res: Respons
 
       const { rows: dateRows } = await client.query(
         `INSERT INTO knowledge_dates (conversation_id, post_id, proposer_id, scheduled_at, format, place_or_link, notes, status)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, 'confirmed')
+         VALUES ($1, $2, $3, $4, $5, $6, '', 'confirmed')
          RETURNING *`,
-        [
-          convoId,
-          convo.post_id,
-          userId,
-          trimmedScheduledAt,
-          validFormat,
-          place_or_link.trim(),
-          notes.trim(),
-        ]
+        [convoId, convo.post_id, userId, trimmedScheduledAt, validFormat, resolvedPlace]
       );
 
       createdDate = dateRows[0];

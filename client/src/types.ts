@@ -73,6 +73,7 @@ export interface Post {
   format: PostFormat;
   location_or_link: string;
   availability: string;
+  max_members: number;
   status: PostStatus;
   created_at: string;
 }
@@ -237,6 +238,7 @@ export interface ConversationDetail {
     tags: string[];
     location_or_link: string;
     availability: string;
+    max_members?: number;
   };
   members: GroupMember[];
 }
