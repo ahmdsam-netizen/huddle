@@ -106,7 +106,11 @@ export default function MessagesPage() {
 
   const personalizeMessage = useCallback(
     (msg: Message): Message => {
-      if (msg.type === "system" && msg.metadata?.event === "member_joined" && msg.metadata?.joined_user_id) {
+      if (
+        msg.type === "system" &&
+        msg.metadata?.event === "member_joined" &&
+        msg.metadata?.joined_user_id
+      ) {
         const isSelf = Number(msg.metadata.joined_user_id) === Number(user?.id);
         return {
           ...msg,
@@ -261,7 +265,9 @@ export default function MessagesPage() {
       });
       setDraft("");
       setMessages((prev) =>
-        prev.some((m) => m.id === res.message.id) ? prev : [...prev, personalizeMessage(res.message)]
+        prev.some((m) => m.id === res.message.id)
+          ? prev
+          : [...prev, personalizeMessage(res.message)]
       );
       loadConversations();
     } catch (err) {
@@ -269,6 +275,18 @@ export default function MessagesPage() {
     } finally {
       setSending(false);
     }
+  };
+
+  const openScheduleEditor = (existing?: KnowledgeDate | null) => {
+    if (existing) {
+      if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(existing.scheduled_at || "")) {
+        setPropDate(existing.scheduled_at);
+      }
+      setPropFormat(existing.format === "in-person" ? "in-person" : "virtual");
+      setPropPlace(existing.place_or_link || "");
+      setPropNotes(existing.notes || "");
+    }
+    setShowScheduleModal(true);
   };
 
   const handleScheduleDate = async (e: FormEvent) => {
@@ -300,6 +318,24 @@ export default function MessagesPage() {
   const hostPlaceOrLink = activeDate?.place_or_link || thread?.post.location_or_link || "";
   const unseenGroupsCount = conversations.filter((c) => c.has_unseen).length;
   const isHost = thread?.role === "host";
+  const nonHostMembers = (thread?.members || []).filter((m) => m.role !== "host");
+
+  const getVoteStats = (kd: KnowledgeDate | null) => {
+    const up = kd?.votes?.up_count || 0;
+    const down = kd?.votes?.down_count || 0;
+    const totalEligible = Math.max(nonHostMembers.length, up + down, 1);
+    const pct = Math.min(100, Math.round((up / totalEligible) * 100));
+    return {
+      up,
+      down,
+      totalEligible,
+      pct,
+      myVote: kd?.votes?.my_vote || null,
+      voters: kd?.votes?.voters || [],
+    };
+  };
+
+  const activeVoteStats = getVoteStats(activeDate);
 
   return (
     <div className="space-y-4">
@@ -311,23 +347,23 @@ export default function MessagesPage() {
       </div>
 
       {error && (
-        <div className="flex items-center justify-between p-3 rounded-xl bg-[#FDF1EC] border border-[#F2C6B6] text-[#B34B2D] text-sm">
+        <div className="flex items-center justify-between px-4 py-2.5 rounded-xl bg-[#FDF1EC] border border-[#F2C6B6] text-[#B34B2D] text-xs font-medium">
           <span>{error}</span>
-          <button onClick={() => setError("")}>
+          <button onClick={() => setError("")} className="p-0.5">
             <X className="w-4 h-4" />
           </button>
         </div>
       )}
 
-      <div className="bg-[#FFFDF9] border border-[#E8E1D5] rounded-2xl overflow-hidden shadow-2xs grid grid-cols-1 md:grid-cols-12 h-[calc(100vh-195px)] min-h-[500px]">
-        {/* Left Group List */}
+      <div className="bg-[#FFFDF9] border border-[#E6DFD3] rounded-2xl overflow-hidden shadow-2xs grid grid-cols-1 md:grid-cols-12 h-[calc(100vh-190px)] min-h-[520px]">
+        {/* Left Conversation Rail */}
         <aside
-          className={`md:col-span-5 lg:col-span-4 border-r border-[#EFE9DE] flex flex-col min-h-0 overflow-hidden ${
+          className={`md:col-span-5 lg:col-span-4 border-r border-[#EDE7DC] flex flex-col min-h-0 overflow-hidden bg-[#FFFDF9] ${
             activeId ? "hidden md:flex" : "flex"
           }`}
         >
-          <div className="px-4 py-3 border-b border-[#EFE9DE] bg-[#FAF7F2]/70 flex items-center justify-between">
-            <p className="text-xs font-semibold uppercase tracking-wider text-[#7A7164]">
+          <div className="px-5 py-3.5 border-b border-[#EDE7DC] flex items-center justify-between">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#7A7164]">
               Huddle Groups
             </p>
             {unseenGroupsCount > 0 && (
@@ -337,7 +373,7 @@ export default function MessagesPage() {
             )}
           </div>
 
-          <div className="flex-1 overflow-y-auto divide-y divide-[#F2ECE2]">
+          <div className="flex-1 overflow-y-auto divide-y divide-[#F3EDE3]">
             {loadingConvos ? (
               <div className="p-4 space-y-3">
                 {[1, 2, 3].map((n) => (
@@ -346,16 +382,16 @@ export default function MessagesPage() {
               </div>
             ) : conversations.length === 0 ? (
               <div className="p-8 text-center">
-                <MessageCircle className="w-8 h-8 text-[#C85A3A] mx-auto mb-2.5 opacity-80" />
-                <p className="text-sm font-semibold text-[#1F1D1A] mb-1">No groups unlocked yet</p>
-                <p className="text-xs text-[#7A7164] mb-4">
-                  Once a host approves your request—or you approve peers on your Huddle—your group opens here.
+                <MessageCircle className="w-7 h-7 text-[#9A8F80] mx-auto mb-2.5" />
+                <p className="text-sm font-semibold text-[#1F1D1A] mb-1">No active groups</p>
+                <p className="text-xs text-[#7A7164] mb-4 leading-relaxed">
+                  Join a Huddle from the feed or approve a member request to start a conversation.
                 </p>
                 <Link
                   to="/feed"
                   className="inline-block px-3.5 py-2 rounded-xl bg-[#1F1D1A] text-white text-xs font-semibold"
                 >
-                  Explore Feed
+                  Browse Feed
                 </Link>
               </div>
             ) : (
@@ -366,17 +402,21 @@ export default function MessagesPage() {
                 const memberNames =
                   otherMembers.length > 0
                     ? otherMembers.map((m) => m.name.split(" ")[0]).join(", ")
-                    : "Just you";
+                    : "You";
 
                 return (
                   <button
                     key={c.id}
                     type="button"
                     onClick={() => selectConversation(c.id)}
-                    className={`w-full p-4 text-left transition-colors flex items-start gap-3 ${
-                      isActive ? "bg-[#F5EFE5]" : "hover:bg-[#FAF7F2]"
+                    className={`relative w-full px-4 py-3.5 text-left transition-colors flex items-start gap-3 ${
+                      isActive ? "bg-[#F6F1E9]" : "hover:bg-[#FAF7F2]"
                     }`}
                   >
+                    {isActive && (
+                      <span className="absolute left-0 top-3 bottom-3 w-[3px] rounded-r-full bg-[#1F1D1A]" />
+                    )}
+
                     <div className="flex -space-x-2 shrink-0 pt-0.5">
                       {c.members.slice(0, 3).map((m) => (
                         <Avatar
@@ -394,8 +434,8 @@ export default function MessagesPage() {
                         <p
                           className={`text-xs truncate ${
                             c.has_unseen
-                              ? "font-bold text-[#1F1D1A]"
-                              : "font-semibold text-[#C85A3A]"
+                              ? "font-semibold text-[#1F1D1A]"
+                              : "font-medium text-[#574F45]"
                           }`}
                         >
                           {c.post.title}
@@ -403,28 +443,40 @@ export default function MessagesPage() {
                         <div className="flex items-center gap-1.5 shrink-0">
                           {c.has_unseen && (
                             <span
-                              title="Unseen messages"
+                              title="Unseen activity"
                               className="w-2 h-2 rounded-full bg-[#C85A3A]"
                             />
                           )}
-                          <span className="text-[11px] text-[#8C8275]">
+                          <span className="text-[11px] text-[#9A8F80]">
                             {formatRelativeDate(c.last_message_at)}
                           </span>
                         </div>
                       </div>
 
-                      <p className="text-xs font-medium text-[#3E3831] truncate mt-0.5">
-                        {memberNames}
-                      </p>
+                      <div className="flex items-center justify-between gap-2 mt-0.5">
+                        <p className="text-xs font-medium text-[#1F1D1A] truncate">
+                          {memberNames}
+                        </p>
+                        {dStatus === "confirmed" && (
+                          <span className="text-[10px] font-semibold text-[#2F5D50] shrink-0">
+                            Confirmed
+                          </span>
+                        )}
+                        {dStatus === "proposed" && (
+                          <span className="text-[10px] font-semibold text-[#9A6715] shrink-0">
+                            Voting
+                          </span>
+                        )}
+                      </div>
 
                       <p
                         className={`text-xs truncate mt-1 ${
-                          c.has_unseen ? "text-[#1F1D1A] font-medium" : "text-[#6D6458]"
+                          c.has_unseen ? "text-[#1F1D1A] font-medium" : "text-[#7A7164]"
                         }`}
                       >
                         {c.last_message_sender_name
                           ? `${c.last_message_sender_name.split(" ")[0]}: ${c.last_message}`
-                          : c.last_message || "No new messages yet"}
+                          : c.last_message || "No messages yet"}
                       </p>
 
                       {(dStatus === "confirmed" || dStatus === "proposed" || c.post.availability) && (
@@ -444,17 +496,19 @@ export default function MessagesPage() {
           </div>
         </aside>
 
-        {/* Right Active Group Thread */}
+        {/* Right Thread Workspace */}
         <section
-          className={`md:col-span-7 lg:col-span-8 flex flex-col min-h-0 overflow-hidden ${
+          className={`md:col-span-7 lg:col-span-8 flex flex-col min-h-0 overflow-hidden bg-[#FCF9F4] ${
             activeId ? "flex" : "hidden md:flex"
           }`}
         >
           {!activeId || !thread ? (
             <div className="flex-1 flex flex-col items-center justify-center p-8 text-center">
-              <Coffee className="w-10 h-10 text-[#C85A3A] mb-3 opacity-80" />
-              <h3 className="font-display text-xl font-semibold mb-1">
-                {loadingThread ? "Loading group chat..." : "Select a Huddle group"}
+              <div className="w-11 h-11 rounded-2xl bg-[#F3EDE3] flex items-center justify-center mb-3 text-[#7A7164]">
+                <Coffee className="w-5 h-5" />
+              </div>
+              <h3 className="font-display text-xl font-semibold text-[#1F1D1A] mb-1">
+                {loadingThread ? "Loading conversation..." : "Select a Huddle"}
               </h3>
               <p className="text-sm text-[#7A7164] max-w-sm">
                 Choose a conversation on the left to chat with your Huddle group and view the host&apos;s meeting time.
@@ -462,10 +516,10 @@ export default function MessagesPage() {
             </div>
           ) : (
             <>
-              {/* Thread Header */}
-              <div className="p-4 border-b border-[#EFE9DE] bg-[#FFFDF9] space-y-3 shrink-0">
-                <div className="flex flex-wrap items-center justify-between gap-2.5">
-                  <div className="flex items-center gap-3 min-w-0 flex-1">
+              {/* Minimalist Thread Header */}
+              <div className="px-4 sm:px-5 py-3.5 border-b border-[#EDE7DC] bg-[#FFFDF9] space-y-3 shrink-0">
+                <div className="flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-2.5 min-w-0 flex-1">
                     <button
                       type="button"
                       onClick={() => {
@@ -492,17 +546,19 @@ export default function MessagesPage() {
                           <Link
                             key={m.id}
                             to={`/profile/${m.id}`}
-                            className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-[#FAF7F2] border border-[#EAE2D6] hover:border-[#1F1D1A]/40 text-xs text-[#3E3831] transition-colors"
+                            className="inline-flex items-center gap-1.5 text-xs text-[#574F45] hover:text-[#1F1D1A] transition-colors"
                           >
                             <Avatar
                               name={m.name}
                               color={m.avatar_color}
                               size="xs"
-                              className="!w-5 !h-5 !text-[10px]"
+                              className="!w-4 !h-4 !text-[9px]"
                             />
                             <span className="font-medium">{m.name.split(" ")[0]}</span>
                             {m.role === "host" && (
-                              <span className="text-[10px] text-[#C85A3A] font-semibold">Host</span>
+                              <span className="text-[10px] text-[#C85A3A] font-semibold">
+                                · Host
+                              </span>
                             )}
                           </Link>
                         ))}
@@ -513,8 +569,8 @@ export default function MessagesPage() {
                   {isHost ? (
                     <button
                       type="button"
-                      onClick={() => setShowScheduleModal(true)}
-                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#1F1D1A] hover:bg-[#332F2A] text-white text-xs font-semibold transition-colors shrink-0 whitespace-nowrap"
+                      onClick={() => openScheduleEditor(activeDate)}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#DED6C8] bg-white hover:border-[#1F1D1A] text-xs font-semibold text-[#1F1D1A] transition-colors shrink-0"
                     >
                       <Calendar className="w-3.5 h-3.5" />
                       <span>{hostTimeValue ? "Edit Host Time" : "Set Host Time"}</span>
@@ -540,7 +596,7 @@ export default function MessagesPage() {
                   if (msg.type === "system") {
                     return (
                       <div key={msg.id} className="flex justify-center my-2">
-                        <span className="px-3.5 py-1 rounded-full bg-[#EFE9DE] text-[#5B5246] text-xs text-center max-w-md">
+                        <span className="px-3 py-1 rounded-full bg-[#EFE9DE] text-[#5B5246] text-[11px] font-medium text-center max-w-md">
                           {msg.content}
                         </span>
                       </div>
@@ -562,10 +618,10 @@ export default function MessagesPage() {
                         />
                       )}
                       <div
-                        className={`max-w-[78%] rounded-2xl px-4 py-2.5 text-sm shadow-2xs ${
+                        className={`max-w-[78%] rounded-2xl px-4 py-2.5 text-sm ${
                           isMe
                             ? "bg-[#1F1D1A] text-[#FAF7F2] rounded-br-sm"
-                            : "bg-white border border-[#E8E1D5] text-[#1F1D1A] rounded-bl-sm"
+                            : "bg-white border border-[#E6DFD3] text-[#1F1D1A] rounded-bl-sm"
                         }`}
                       >
                         {!isMe && msg.sender?.name && (
@@ -588,22 +644,22 @@ export default function MessagesPage() {
                 <div ref={messagesEndRef} />
               </div>
 
-              {/* Message Composer */}
+              {/* Minimalist Message Composer */}
               <form
                 onSubmit={handleSendMessage}
-                className="p-3 sm:p-4 border-t border-[#EFE9DE] bg-[#FFFDF9] flex items-center gap-2.5"
+                className="p-3 sm:p-4 border-t border-[#EDE7DC] bg-[#FFFDF9] flex items-center gap-2.5"
               >
                 <input
                   type="text"
                   value={draft}
                   onChange={(e) => setDraft(e.target.value)}
-                  placeholder="Message the group..."
-                  className="flex-1 px-4 py-2.5 rounded-xl border border-[#DED6C8] bg-[#FAF7F2] text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#C85A3A]/30"
+                  placeholder="Write a message..."
+                  className="flex-1 px-4 py-2.5 rounded-xl border border-[#E2DAD0] bg-[#FAF7F2] text-sm focus:bg-white focus:outline-none focus:border-[#1F1D1A]/40 transition-colors"
                 />
                 <button
                   type="submit"
                   disabled={sending || !draft.trim()}
-                  className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#1F1D1A] hover:bg-[#35312C] text-white text-sm font-semibold disabled:opacity-40 transition-colors"
+                  className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#1F1D1A] hover:bg-[#35312C] text-white text-sm font-semibold disabled:opacity-35 transition-colors"
                 >
                   <Send className="w-4 h-4" />
                   <span className="hidden sm:inline">Send</span>
@@ -616,8 +672,14 @@ export default function MessagesPage() {
 
       {/* Host-Only Edit Date & Time Modal */}
       {showScheduleModal && isHost && (
-        <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-[#FFFDF9] border border-[#E8E1D5] rounded-2xl w-full max-w-md p-6 shadow-xl space-y-4">
+        <div
+          onClick={() => setShowScheduleModal(false)}
+          className="fixed inset-0 z-50 bg-[#1F1D1A]/35 backdrop-blur-[2px] flex items-center justify-center p-4"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="bg-[#FFFDF9] border border-[#E6DFD3] rounded-2xl w-full max-w-md p-6 shadow-xl space-y-4"
+          >
             <div className="flex items-center justify-between">
               <div>
                 <h2 className="font-display text-2xl font-semibold">Edit Host Time</h2>
@@ -628,7 +690,7 @@ export default function MessagesPage() {
               <button
                 type="button"
                 onClick={() => setShowScheduleModal(false)}
-                className="p-1.5 rounded-lg hover:bg-[#F3EDE3]"
+                className="p-1.5 rounded-lg text-[#7A7164] hover:text-[#1F1D1A] hover:bg-[#F3EDE3]"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -640,7 +702,7 @@ export default function MessagesPage() {
               </div>
 
               <div>
-                <label className="block text-xs font-semibold uppercase tracking-wider text-[#6D6458] mb-1.5">
+                <label className="block text-[11px] font-semibold uppercase tracking-wider text-[#6D6458] mb-1.5">
                   Date &amp; Time
                 </label>
                 <input
@@ -648,7 +710,7 @@ export default function MessagesPage() {
                   required
                   value={propDate}
                   onChange={(e) => setPropDate(e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-[#DED6C8] bg-white text-sm focus:outline-none focus:ring-2 focus:ring-[#C85A3A]/30"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-[#DED6C8] bg-white text-sm focus:outline-none focus:border-[#1F1D1A]"
                 />
               </div>
 

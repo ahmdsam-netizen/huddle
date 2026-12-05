@@ -133,6 +133,118 @@ const DEMO_BACKGROUNDS: Record<
       },
     ],
   },
+  "elena@huddle.local": {
+    work: [
+      {
+        id: "w-elena-1",
+        role: "Staff Product Manager",
+        organization: "Vektor Cloud",
+        period: "2022 – Present",
+        description: "Shaping usage-based monetization, enterprise packaging, and PLG activation.",
+      },
+    ],
+    education: [
+      {
+        id: "e-elena-1",
+        degree: "M.Sc. in Management & Technology",
+        institution: "TU Munich",
+        period: "2017 – 2019",
+      },
+    ],
+    achievements: [
+      {
+        id: "a-elena-1",
+        kind: "Talk",
+        title: "Why Seat-Based Pricing Breaks for AI Products",
+        context: "SaaStr Europa",
+        year: "2025",
+      },
+    ],
+  },
+  "marcus@huddle.local": {
+    work: [
+      {
+        id: "w-marcus-1",
+        role: "Principal Security Engineer",
+        organization: "Aegis Labs",
+        period: "2021 – Present",
+        description: "Threat modeling multi-tenant AI workflows, OAuth2 token exchange, and zero-trust sandboxes.",
+      },
+    ],
+    education: [
+      {
+        id: "e-marcus-1",
+        degree: "B.Comp. in Information Security",
+        institution: "NUS Singapore",
+        period: "2015 – 2019",
+      },
+    ],
+    achievements: [
+      {
+        id: "a-marcus-1",
+        kind: "Project",
+        title: "Maintainer of OAuth2 Sandbox Audit Checklist",
+        context: "Open Source",
+        year: "2025",
+      },
+    ],
+  },
+  "nadia@huddle.local": {
+    work: [
+      {
+        id: "w-nadia-1",
+        role: "Senior Design Engineer",
+        organization: "Atelier Digital",
+        period: "2022 – Present",
+        description: "Crafting editorial typography systems, tactile motion, and WebGL canvases.",
+      },
+    ],
+    education: [
+      {
+        id: "e-nadia-1",
+        degree: "B.A. in Visual Communication",
+        institution: "RISD",
+        period: "2016 – 2020",
+      },
+    ],
+    achievements: [
+      {
+        id: "a-nadia-1",
+        kind: "Award",
+        title: "Site of the Month Finalist — Interactive Essay",
+        context: "Awwwards",
+        year: "2025",
+      },
+    ],
+  },
+  "devon@huddle.local": {
+    work: [
+      {
+        id: "w-devon-1",
+        role: "Head of Analytics Engineering",
+        organization: "Northmetric",
+        period: "2023 – Present",
+        description: "Building metric trees, experimentation platforms, and clean warehouse models.",
+      },
+    ],
+    education: [
+      {
+        id: "e-devon-1",
+        degree: "M.S. in Statistics",
+        institution: "University of Toronto",
+        period: "2017 – 2019",
+      },
+    ],
+    achievements: [
+      {
+        id: "a-devon-1",
+        kind: "Achievement",
+        title: "Cut experiment read-out cycle from 10 days to 2 hours",
+        context: "Northmetric",
+        year: "2025",
+      },
+    ],
+  },
 };
 
 async function seedDemoFeedbackIfEmpty(): Promise<void> {
@@ -260,6 +372,289 @@ async function backfillJoinMessageMetadata(): Promise<void> {
   }
 }
 
+async function ensureExtraDemoPersonas(): Promise<void> {
+  const passwordHash = bcrypt.hashSync("password123", 10);
+
+  const extraPersonas = [
+    {
+      name: "Elena Rostova",
+      email: "elena@huddle.local",
+      avatar_color: "#4A6B82",
+      headline: "Staff Product Manager & Pricing Strategist",
+      bio: "Obsessed with how pricing pages shape user trust. Always up for dissecting packaging experiments or swapping B2B SaaS notes.",
+      can_share: ["Monetization", "B2B SaaS", "PLG", "Roadmapping"],
+      want_to_learn: ["SQL", "Rust", "Ceramic Design"],
+      location: "Berlin / Remote",
+      post: {
+        title: "Pricing & Packaging Teardowns for AI DevTools",
+        description:
+          "Credits, hybrid seats, or outcome tiers? Let's pull up 3 real pricing pages, critique what builds trust vs friction, and trade playbook notes.",
+        tags: ["Pricing", "Product Strategy", "AI DevTools"],
+        format: "virtual",
+        location_or_link: "Google Meet",
+        availability: "2026-12-18T17:30",
+      },
+    },
+    {
+      name: "Marcus Chen",
+      email: "marcus@huddle.local",
+      avatar_color: "#6B5B95",
+      headline: "Principal Security Engineer & Threat Modeler",
+      bio: "Helping teams ship fast without leaving silent auth or sandbox holes behind. Down for crisp architecture reviews over kopi.",
+      can_share: ["AppSec", "OAuth2", "Zero Trust", "Threat Modeling"],
+      want_to_learn: ["UX Research", "Pricing", "Public Speaking"],
+      location: "Singapore / Remote",
+      post: {
+        title: "20-Minute Threat Modeling for Fast-Moving Teams",
+        description:
+          "How to spot the 3 highest-risk failure modes in a new API or agent workflow before launch without slowing product velocity.",
+        tags: ["Security", "Architecture", "OAuth2"],
+        format: "virtual",
+        location_or_link: "Zoom",
+        availability: "2026-12-19T14:00",
+      },
+    },
+    {
+      name: "Nadia Al-Mansoor",
+      email: "nadia@huddle.local",
+      avatar_color: "#B5651D",
+      headline: "Senior Design Engineer & Creative Technologist",
+      bio: "Bridging Swiss editorial grids and fluid web interactions. Looking to trade typography craft for systems and AI insights.",
+      can_share: ["Design Systems", "Typography", "Motion UI", "WebGL"],
+      want_to_learn: ["Distributed Systems", "AI Agents", "Technical Writing"],
+      location: "Dubai / Remote",
+      post: {
+        title: "Editorial Typography & Minimalist Interfaces in Practice",
+        description:
+          "Bring a product screen that feels busy—we'll strip away visual noise together using hierarchy, spacing, and restraint.",
+        tags: ["Typography", "Minimalism", "Design Engineering"],
+        format: "either",
+        location_or_link: "DIFC Coffee or Google Meet",
+        availability: "2026-12-21T16:00",
+      },
+    },
+    {
+      name: "Devon Brooks",
+      email: "devon@huddle.local",
+      avatar_color: "#2F5D50",
+      headline: "Head of Analytics Engineering & Experimentation",
+      bio: "Turning messy product events into decisions teams actually trust. Curious about LLM evals and lean frontend craft.",
+      can_share: ["Analytics", "dbt", "Experimentation", "Metric Trees"],
+      want_to_learn: ["LLM Evals", "Frontend Craft", "Angel Investing"],
+      location: "Toronto / Remote",
+      post: {
+        title: "Metric Trees That Prevent Vanity Dashboards",
+        description:
+          "Let's map your product's North Star into 4-5 leading behavioral inputs so your team knows what actually moves retention.",
+        tags: ["Analytics", "Experimentation", "Product"],
+        format: "virtual",
+        location_or_link: "Google Meet",
+        availability: "2026-12-22T18:00",
+      },
+    },
+  ];
+
+  let newlyCreatedAny = false;
+
+  await withTransaction(async (client) => {
+    const idByEmail = new Map<string, number>();
+
+    for (const p of extraPersonas) {
+      const existing = await client.query<{ id: number }>(
+        "SELECT id FROM users WHERE email = $1",
+        [p.email]
+      );
+      if (existing.rows[0]) {
+        idByEmail.set(p.email, Number(existing.rows[0].id));
+        continue;
+      }
+
+      newlyCreatedAny = true;
+      const bg = DEMO_BACKGROUNDS[p.email];
+      const userRes = await client.query<{ id: number }>(
+        `INSERT INTO users (name, email, password_hash, avatar_color, headline, bio, can_share, want_to_learn, work_experience, education, achievements, location)
+         VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, $8::jsonb, $9::jsonb, $10::jsonb, $11::jsonb, $12)
+         RETURNING id`,
+        [
+          p.name,
+          p.email,
+          passwordHash,
+          p.avatar_color,
+          p.headline,
+          p.bio,
+          JSON.stringify(p.can_share),
+          JSON.stringify(p.want_to_learn),
+          JSON.stringify(bg?.work || []),
+          JSON.stringify(bg?.education || []),
+          JSON.stringify(bg?.achievements || []),
+          p.location,
+        ]
+      );
+      const userId = Number(userRes.rows[0].id);
+      idByEmail.set(p.email, userId);
+
+      await client.query(
+        `INSERT INTO posts (author_id, title, description, tags, format, location_or_link, availability, status)
+         VALUES ($1, $2, $3, $4::jsonb, $5, $6, $7, 'open')`,
+        [
+          userId,
+          p.post.title,
+          p.post.description,
+          JSON.stringify(p.post.tags),
+          p.post.format,
+          p.post.location_or_link,
+          p.post.availability,
+        ]
+      );
+    }
+
+    if (!newlyCreatedAny) return;
+
+    const elenaId = idByEmail.get("elena@huddle.local");
+    const marcusId = idByEmail.get("marcus@huddle.local");
+    const nadiaId = idByEmail.get("nadia@huddle.local");
+    const devonId = idByEmail.get("devon@huddle.local");
+
+    if (elenaId && marcusId && nadiaId) {
+      const elenaPostRes = await client.query<{ id: number }>(
+        "SELECT id FROM posts WHERE author_id = $1 ORDER BY id ASC LIMIT 1",
+        [elenaId]
+      );
+      const elenaPostId = elenaPostRes.rows[0]?.id;
+
+      if (elenaPostId) {
+        await client.query(
+          `INSERT INTO huddle_requests (post_id, requester_id, note, status)
+           VALUES ($1, $2, $3, 'approved') ON CONFLICT (post_id, requester_id) DO NOTHING`,
+          [
+            elenaPostId,
+            marcusId,
+            "Working on usage-based rate limits for security APIs—would love to swap pricing notes.",
+          ]
+        );
+        await client.query(
+          `INSERT INTO huddle_requests (post_id, requester_id, note, status)
+           VALUES ($1, $2, $3, 'approved') ON CONFLICT (post_id, requester_id) DO NOTHING`,
+          [
+            elenaPostId,
+            nadiaId,
+            "Designing a cleaner pricing table right now and would love your clarity lens!",
+          ]
+        );
+
+        const convoRes = await client.query<{ id: number }>(
+          `INSERT INTO conversations (post_id, host_id)
+           VALUES ($1, $2)
+           ON CONFLICT (post_id) DO UPDATE SET post_id = EXCLUDED.post_id
+           RETURNING id`,
+          [elenaPostId, elenaId]
+        );
+        const convoId = Number(convoRes.rows[0].id);
+
+        await client.query(
+          `INSERT INTO conversation_members (conversation_id, user_id, role)
+           VALUES ($1, $2, 'host') ON CONFLICT (conversation_id, user_id) DO NOTHING`,
+          [convoId, elenaId]
+        );
+        await client.query(
+          `INSERT INTO conversation_members (conversation_id, user_id, role)
+           VALUES ($1, $2, 'member') ON CONFLICT (conversation_id, user_id) DO NOTHING`,
+          [convoId, marcusId]
+        );
+        await client.query(
+          `INSERT INTO conversation_members (conversation_id, user_id, role)
+           VALUES ($1, $2, 'member') ON CONFLICT (conversation_id, user_id) DO NOTHING`,
+          [convoId, nadiaId]
+        );
+
+        const kdRes = await client.query<{ id: number }>(
+          `INSERT INTO knowledge_dates (conversation_id, post_id, proposer_id, scheduled_at, format, place_or_link, notes, status)
+           VALUES ($1, $2, $3, $4, 'virtual', 'https://meet.google.com/huddle-pricing', 'Bring one pricing page you admire or want to rework.', 'proposed')
+           RETURNING id`,
+          [convoId, elenaPostId, elenaId, "2026-12-18T17:30"]
+        );
+        const kdId = Number(kdRes.rows[0].id);
+
+        await client.query(
+          `INSERT INTO knowledge_date_votes (date_id, user_id, vote)
+           VALUES ($1, $2, 'up') ON CONFLICT (date_id, user_id) DO NOTHING`,
+          [kdId, marcusId]
+        );
+
+        await client.query(
+          `INSERT INTO messages (conversation_id, sender_id, content, type, metadata)
+           VALUES ($1, $2, 'Host set the preferred Knowledge Date', 'date_proposal', $3::jsonb)`,
+          [
+            convoId,
+            elenaId,
+            JSON.stringify({
+              date_id: kdId,
+              scheduled_at: "2026-12-18T17:30",
+              format: "virtual",
+              place_or_link: "https://meet.google.com/huddle-pricing",
+              notes: "Bring one pricing page you admire or want to rework.",
+              status: "proposed",
+              proposer_name: "Elena Rostova",
+            }),
+          ]
+        );
+        await client.query(
+          `INSERT INTO messages (conversation_id, sender_id, content, type, metadata)
+           VALUES ($1, NULL, 'Marcus Chen has joined this Huddle.', 'system', $2::jsonb)`,
+          [
+            convoId,
+            JSON.stringify({
+              event: "member_joined",
+              joined_user_id: marcusId,
+              joined_user_name: "Marcus Chen",
+            }),
+          ]
+        );
+        await client.query(
+          `INSERT INTO messages (conversation_id, sender_id, content, type, metadata)
+           VALUES ($1, NULL, 'Nadia Al-Mansoor has joined this Huddle.', 'system', $2::jsonb)`,
+          [
+            convoId,
+            JSON.stringify({
+              event: "member_joined",
+              joined_user_id: nadiaId,
+              joined_user_name: "Nadia Al-Mansoor",
+            }),
+          ]
+        );
+        await client.query(
+          `INSERT INTO messages (conversation_id, sender_id, content, type, metadata)
+           VALUES ($1, $2, 'Welcome Marcus and Nadia! Drop a vote on the Friday slot whenever you get a moment.', 'text', '{}'::jsonb)`,
+          [convoId, elenaId]
+        );
+
+        await client.query(
+          `INSERT INTO huddle_feedback (recipient_id, reviewer_id, post_id, rating, highlight_tag, comment)
+           VALUES
+             ($1, $2, $3, 5, 'Actionable Ideas', 'Elena spotted two hidden friction points in our pricing tiers within ten minutes.'),
+             ($2, $1, $3, 5, 'Deep Expertise', 'Marcus brought razor-sharp security and abuse-prevention considerations to the packaging discussion.')`,
+          [elenaId, marcusId, elenaPostId]
+        );
+      }
+
+      if (devonId) {
+        const marcusPostRes = await client.query<{ id: number }>(
+          "SELECT id FROM posts WHERE author_id = $1 ORDER BY id ASC LIMIT 1",
+          [marcusId]
+        );
+        if (marcusPostRes.rows[0]) {
+          await client.query(
+            `INSERT INTO huddle_requests (post_id, requester_id, note, status)
+             VALUES ($1, $2, 'Building a new telemetry ingestion endpoint—would love a 20-min threat model check.', 'pending')
+             ON CONFLICT (post_id, requester_id) DO NOTHING`,
+            [marcusPostRes.rows[0].id, devonId]
+          );
+        }
+      }
+    }
+  });
+}
+
 export async function seedIfEmpty(): Promise<void> {
   await initDb();
   const { rows } = await query<{ count: number }>("SELECT COUNT(*)::int AS count FROM users");
@@ -278,6 +673,7 @@ export async function seedIfEmpty(): Promise<void> {
     }
     await seedDemoFeedbackIfEmpty();
     await backfillJoinMessageMetadata();
+    await ensureExtraDemoPersonas();
     return;
   }
 
@@ -545,6 +941,7 @@ export async function seedIfEmpty(): Promise<void> {
   });
 
   await seedDemoFeedbackIfEmpty();
+  await ensureExtraDemoPersonas();
 }
 
 const isMain = process.argv[1] && process.argv[1].endsWith("seed.ts");
