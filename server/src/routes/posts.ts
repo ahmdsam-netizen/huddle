@@ -218,6 +218,11 @@ router.post("/", requireAuth, async (req: Request, res: Response) => {
       return;
     }
 
+    if (!availability?.trim()) {
+      res.status(400).json({ error: "Preferred date and time is required." });
+      return;
+    }
+
     const validFormat = ["in-person", "virtual", "either"].includes(format) ? format : "either";
     const cleanTags = Array.isArray(tags)
       ? tags.map((t) => String(t).trim()).filter(Boolean).slice(0, 6)

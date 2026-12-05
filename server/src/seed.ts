@@ -135,6 +135,131 @@ const DEMO_BACKGROUNDS: Record<
   },
 };
 
+async function seedDemoFeedbackIfEmpty(): Promise<void> {
+  const { rows: fbCountRows } = await query<{ count: number }>(
+    "SELECT COUNT(*)::int AS count FROM huddle_feedback"
+  );
+  if (fbCountRows[0].count > 0) return;
+
+  const { rows: demoUsers } = await query<{ id: number; email: string }>(
+    "SELECT id, email FROM users WHERE email LIKE '%@huddle.local'"
+  );
+  if (demoUsers.length === 0) return;
+
+  const byEmail = new Map(demoUsers.map((u) => [u.email, u.id]));
+  const aaravId = byEmail.get("aarav@huddle.local");
+  const mayaId = byEmail.get("maya@huddle.local");
+  const samiraId = byEmail.get("samira@huddle.local");
+  const leoId = byEmail.get("leo@huddle.local");
+  if (!aaravId || !mayaId || !samiraId || !leoId) return;
+
+  const { rows: postRows } = await query<{ id: number; author_id: number; title: string }>(
+    "SELECT id, author_id, title FROM posts ORDER BY id ASC"
+  );
+  const firstPostBy = (authorId: number) =>
+    postRows.find((p) => p.author_id === authorId)?.id ?? null;
+
+  const entries: Array<{
+    recipientId: number;
+    reviewerId: number;
+    postId: number | null;
+    rating: number;
+    highlightTag: string;
+    comment: string;
+  }> = [
+    {
+      recipientId: aaravId,
+      reviewerId: samiraId,
+      postId: firstPostBy(aaravId),
+      rating: 5,
+      highlightTag: "Deep Expertise",
+      comment:
+        "Aarav broke down Redis Lua race conditions with crystal-clear diagrams. We adapted his token-bucket pattern into our AI gateway the very next day.",
+    },
+    {
+      recipientId: aaravId,
+      reviewerId: mayaId,
+      postId: firstPostBy(mayaId),
+      rating: 5,
+      highlightTag: "Great Listener",
+      comment:
+        "Even as a participant, Aarav asked super thoughtful questions about synthesis workflows and shared practical Notion templates afterward.",
+    },
+    {
+      recipientId: mayaId,
+      reviewerId: aaravId,
+      postId: firstPostBy(mayaId),
+      rating: 5,
+      highlightTag: "Actionable Ideas",
+      comment:
+        "Maya's bias-free discovery script completely changed how I run customer calls. Super structured session with concrete examples.",
+    },
+    {
+      recipientId: mayaId,
+      reviewerId: leoId,
+      postId: firstPostBy(mayaId),
+      rating: 5,
+      highlightTag: "Clear Thinker",
+      comment:
+        "Loved jamming on developer research methods — Maya immediately spotted three leading questions in my draft interview guide.",
+    },
+    {
+      recipientId: samiraId,
+      reviewerId: aaravId,
+      postId: firstPostBy(samiraId),
+      rating: 5,
+      highlightTag: "Well-Prepared",
+      comment:
+        "Samira walked through real production eval failure modes with zero fluff. Honest, pragmatic, and packed with takeaways.",
+    },
+    {
+      recipientId: leoId,
+      reviewerId: mayaId,
+      postId: firstPostBy(leoId),
+      rating: 5,
+      highlightTag: "Creative Craft",
+      comment:
+        "Leo has an incredible eye for micro-interactions. Watching him tune spring curves live gave our team instant ideas for our onboarding flow.",
+    },
+  ];
+
+  for (const fb of entries) {
+    await query(
+      `INSERT INTO huddle_feedback (recipient_id, reviewer_id, post_id, rating, highlight_tag, comment)
+       VALUES ($1, $2, $3, $4, $5, $6)`,
+      [fb.recipientId, fb.reviewerId, fb.postId, fb.rating, fb.highlightTag, fb.comment]
+    );
+  }
+}
+
+async function backfillJoinMessageMetadata(): Promise<void> {
+  const { rows: sysMsgs } = await query<{ id: number; content: string }>(
+    `SELECT id, content FROM messages
+     WHERE type = 'system'
+       AND metadata = '{}'::jsonb
+       AND content LIKE '%joined the huddle group%'`
+  );
+  if (sysMsgs.length === 0) return;
+
+  const { rows: users } = await query<{ id: number; name: string }>("SELECT id, name FROM users");
+  for (const m of sysMsgs) {
+    const matched = users.find((u) => m.content.startsWith(`${u.name} `));
+    if (matched) {
+      await query(
+        `UPDATE messages SET metadata = $1::jsonb WHERE id = $2`,
+        [
+          JSON.stringify({
+            event: "member_joined",
+            joined_user_id: Number(matched.id),
+            joined_user_name: matched.name,
+          }),
+          m.id,
+        ]
+      );
+    }
+  }
+}
+
 export async function seedIfEmpty(): Promise<void> {
   await initDb();
   const { rows } = await query<{ count: number }>("SELECT COUNT(*)::int AS count FROM users");
@@ -151,6 +276,8 @@ export async function seedIfEmpty(): Promise<void> {
         [JSON.stringify(bg.work), JSON.stringify(bg.education), JSON.stringify(bg.achievements), email]
       );
     }
+    await seedDemoFeedbackIfEmpty();
+    await backfillJoinMessageMetadata();
     return;
   }
 
@@ -359,9 +486,13 @@ export async function seedIfEmpty(): Promise<void> {
     await client.query(insertMsg, [
       convo1Id,
       null,
-      'Samira Patel joined the huddle group! Say hello and lock in your Knowledge Date.',
+      "Samira Patel has joined this Huddle.",
       "system",
-      "{}",
+      JSON.stringify({
+        event: "member_joined",
+        joined_user_id: samiraId,
+        joined_user_name: "Samira Patel",
+      }),
     ]);
     await client.query(insertMsg, [
       convo1Id,
@@ -386,7 +517,7 @@ export async function seedIfEmpty(): Promise<void> {
         [
           convo1Id,
           post1Id,
-          samiraId,
+          aaravId,
           "2026-12-12T11:00",
           "virtual",
           "https://meet.google.com/huddle-rate-limit",
@@ -398,8 +529,8 @@ export async function seedIfEmpty(): Promise<void> {
 
     await client.query(insertMsg, [
       convo1Id,
-      samiraId,
-      "Proposed a Knowledge Date",
+      aaravId,
+      "Host set the preferred Knowledge Date",
       "date_proposal",
       JSON.stringify({
         date_id: Number(date1Id),
@@ -408,16 +539,20 @@ export async function seedIfEmpty(): Promise<void> {
         place_or_link: "https://meet.google.com/huddle-rate-limit",
         notes: "45 mins: 20m Redis token bucket walkthrough + 25m AI gateway burst case study.",
         status: "proposed",
-        proposer_name: "Samira Patel",
+        proposer_name: "Aarav Mehta",
       }),
     ]);
 
     await client.query(insertMsg, [
       convo2Id,
       null,
-      'Aarav Mehta joined the huddle group! Say hello and lock in your Knowledge Date.',
+      "Aarav Mehta has joined this Huddle.",
       "system",
-      "{}",
+      JSON.stringify({
+        event: "member_joined",
+        joined_user_id: aaravId,
+        joined_user_name: "Aarav Mehta",
+      }),
     ]);
     await client.query(insertMsg, [
       convo2Id,
@@ -427,6 +562,8 @@ export async function seedIfEmpty(): Promise<void> {
       "{}",
     ]);
   });
+
+  await seedDemoFeedbackIfEmpty();
 }
 
 const isMain = process.argv[1] && process.argv[1].endsWith("seed.ts");

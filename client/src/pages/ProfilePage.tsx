@@ -15,8 +15,11 @@ import {
   GraduationCap,
   Award,
   Trash2,
+  Users,
+  MessageSquareQuote,
+  ArrowUpRight,
 } from "lucide-react";
-import { apiFetch, formatDateTime } from "../lib/api";
+import { apiFetch, formatDateTime, formatRelativeDate } from "../lib/api";
 import { useAuth } from "../context/AuthContext";
 import Avatar from "../components/Avatar";
 import FormatBadge from "../components/FormatBadge";
@@ -24,8 +27,11 @@ import type {
   AchievementItem,
   AchievementKind,
   EducationItem,
+  FeedbackItem,
   KnowledgeDateSummary,
-  Post,
+  ProfileHostedPost,
+  ProfileParticipatedPost,
+  ProfileStats,
   User,
   WorkItem,
 } from "../types";
@@ -47,6 +53,21 @@ const ACHIEVEMENT_KINDS: AchievementKind[] = [
   "Project",
   "Talk",
 ];
+
+const FEEDBACK_TAGS = [
+  "Deep Expertise",
+  "Actionable Ideas",
+  "Great Facilitator",
+  "Clear Thinker",
+  "Great Listener",
+  "Well-Prepared",
+];
+
+const POST_STATUS_STYLES: Record<string, string> = {
+  open: "bg-[#EBF3F1] text-[#2F5D50]",
+  matched: "bg-[#FEF6E6] text-[#9A6715]",
+  closed: "bg-[#EFE9DE] text-[#6D6458]",
+};
 
 interface ProfileFormState {
   name: string;
@@ -70,8 +91,33 @@ export default function ProfilePage() {
   const isOwnProfile = !id || Number(id) === currentUser?.id;
 
   const [profile, setProfile] = useState<User | null>(null);
-  const [stats, setStats] = useState({ confirmed_dates: 0, total_posts: 0 });
-  const [posts, setPosts] = useState<Post[]>([]);
+  const [stats, setStats] = useState<ProfileStats>({
+    confirmed_dates: 0,
+    total_posts: 0,
+    open_posts: 0,
+    participated_count: 0,
+    avg_rating: null,
+    feedback_count: 0,
+  });
+  const [hostedPosts, setHostedPosts] = useState<ProfileHostedPost[]>([]);
+  const [participatedPosts, setParticipatedPosts] = useState<ProfileParticipatedPost[]>([]);
+  const [feedbackList, setFeedbackList] = useState<FeedbackItem[]>([]);
+  const [huddlePanelOpen, setHuddlePanelOpen] = useState(false);
+  const [huddleTab, setHuddleTab] = useState<"hosted" | "participated">("hosted");
+
+  const [selectedHuddle, setSelectedHuddle] = useState<{
+    id: number;
+    title: string;
+    role: "hosted" | "participated";
+    format: ProfileHostedPost["format"];
+    status: string;
+    hostName?: string;
+  } | null>(null);
+  const [fbTag, setFbTag] = useState("Deep Expertise");
+  const [fbComment, setFbComment] = useState("");
+  const [fbSubmitting, setFbSubmitting] = useState(false);
+  const [fbError, setFbError] = useState("");
+
   const [myDates, setMyDates] = useState<KnowledgeDateSummary[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -96,15 +142,31 @@ export default function ProfilePage() {
   const loadProfile = useCallback(async () => {
     if (!targetId) return;
     setLoading(true);
+    setHuddlePanelOpen(false);
+    setSelectedHuddle(null);
+    setFbError("");
     try {
       const data = await apiFetch<{
         user: User;
-        stats: { confirmed_dates: number; total_posts: number };
-        posts: Post[];
+        stats: ProfileStats;
+        hosted_posts: ProfileHostedPost[];
+        participated_posts: ProfileParticipatedPost[];
+        feedback: FeedbackItem[];
       }>(`/users/${targetId}`);
       setProfile(data.user);
-      setStats(data.stats || { confirmed_dates: 0, total_posts: 0 });
-      setPosts(data.posts || []);
+      setStats(
+        data.stats || {
+          confirmed_dates: 0,
+          total_posts: 0,
+          open_posts: 0,
+          participated_count: 0,
+          avg_rating: null,
+          feedback_count: 0,
+        }
+      );
+      setHostedPosts(data.hosted_posts || []);
+      setParticipatedPosts(data.participated_posts || []);
+      setFeedbackList(data.feedback || []);
 
       if (isOwnProfile) {
         setForm({
@@ -221,6 +283,76 @@ export default function ProfilePage() {
     }));
   };
 
+  const toggleHuddleTab = (tab: "hosted" | "participated") => {
+    if (huddlePanelOpen && huddleTab === tab) {
+      setHuddlePanelOpen(false);
+    } else {
+      setHuddleTab(tab);
+      setHuddlePanelOpen(true);
+    }
+  };
+
+  const recomputeFeedbackStats = (list: FeedbackItem[]) => {
+    setStats((prev) => ({ ...prev, feedback_count: list.length }));
+  };
+
+  const openFeedbackPopout = (huddle: {
+    id: number;
+    title: string;
+    role: "hosted" | "participated";
+    format: ProfileHostedPost["format"];
+    status: string;
+    hostName?: string;
+  }) => {
+    setFbError("");
+    setFbComment("");
+    setSelectedHuddle(huddle);
+  };
+
+  const handleFeedbackSubmit = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!targetId || !selectedHuddle) return;
+    setFbError("");
+    if (!fbComment.trim()) {
+      setFbError("Please share a short note about how they performed.");
+      return;
+    }
+    setFbSubmitting(true);
+    try {
+      const data = await apiFetch<{ feedback: FeedbackItem }>(`/users/${targetId}/feedback`, {
+        method: "POST",
+        body: JSON.stringify({
+          post_id: selectedHuddle.id,
+          highlight_tag: fbTag,
+          comment: fbComment.trim(),
+        }),
+      });
+      const nextList = [data.feedback, ...feedbackList];
+      setFeedbackList(nextList);
+      recomputeFeedbackStats(nextList);
+      setFbComment("");
+      setMessage("Feedback shared! Thanks for helping the community.");
+    } catch (err) {
+      setFbError(err instanceof Error ? err.message : "Failed to submit feedback.");
+    } finally {
+      setFbSubmitting(false);
+    }
+  };
+
+  const handleDeleteFeedback = async (feedbackId: number) => {
+    if (!targetId) return;
+    try {
+      await apiFetch(`/users/${targetId}/feedback/${feedbackId}`, {
+        method: "DELETE",
+      });
+      const nextList = feedbackList.filter((f) => f.id !== feedbackId);
+      setFeedbackList(nextList);
+      recomputeFeedbackStats(nextList);
+    } catch (err) {
+      setMessage(err instanceof Error ? err.message : "Failed to delete feedback.");
+    }
+  };
+
   const handleSave = async (e: FormEvent) => {
     e.preventDefault();
     setSaving(true);
@@ -269,6 +401,13 @@ export default function ProfilePage() {
   const eduList = profile.education || [];
   const achList = profile.achievements || [];
   const hasAnyBackground = workList.length > 0 || eduList.length > 0 || achList.length > 0;
+
+  const feedbackCountForPost = (postId: number) =>
+    feedbackList.filter((f) => f.post_id === postId).length;
+
+  const selectedHuddleFeedback = selectedHuddle
+    ? feedbackList.filter((f) => f.post_id === selectedHuddle.id)
+    : [];
 
   return (
     <div className="space-y-6">
@@ -321,19 +460,292 @@ export default function ProfilePage() {
               </p>
             )}
 
-            <div className="flex flex-wrap gap-4 py-4 border-y border-[#EFE9DE]">
-              <div className="px-4 py-2.5 rounded-xl bg-[#FAF7F2] border border-[#EAE2D6]">
-                <p className="text-xl font-bold font-display text-[#1F1D1A]">
-                  {stats.confirmed_dates}
-                </p>
-                <p className="text-xs text-[#6D6458]">Knowledge Dates Agreed</p>
+            <div className="space-y-4 py-4 border-y border-[#EFE9DE]">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div className="px-4 py-3 rounded-xl bg-[#FAF7F2] border border-[#EAE2D6]">
+                  <p className="text-2xl font-bold font-display text-[#1F1D1A]">
+                    {stats.confirmed_dates}
+                  </p>
+                  <p className="text-xs text-[#6D6458] mt-0.5">Knowledge Dates Agreed</p>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => toggleHuddleTab("hosted")}
+                  className={`group text-left px-4 py-3 rounded-xl border transition-all cursor-pointer ${
+                    huddlePanelOpen && huddleTab === "hosted"
+                      ? "bg-[#1F1D1A] border-[#1F1D1A] text-[#FAF7F2] shadow-xs"
+                      : "bg-[#FAF7F2] border-[#EAE2D6] hover:border-[#1F1D1A]/35"
+                  }`}
+                >
+                  <div className="flex items-center justify-between">
+                    <p
+                      className={`text-2xl font-bold font-display ${
+                        huddlePanelOpen && huddleTab === "hosted"
+                          ? "text-[#FAF7F2]"
+                          : "text-[#1F1D1A]"
+                      }`}
+                    >
+                      {stats.total_posts}
+                    </p>
+                    <span
+                      className={`w-2 h-2 rounded-full transition-colors ${
+                        huddlePanelOpen && huddleTab === "hosted"
+                          ? "bg-[#E07A5F]"
+                          : "bg-[#D9D0C3] group-hover:bg-[#C85A3A]"
+                      }`}
+                    />
+                  </div>
+                  <p
+                    className={`text-xs mt-0.5 ${
+                      huddlePanelOpen && huddleTab === "hosted"
+                        ? "text-[#D7CEC0]"
+                        : "text-[#6D6458]"
+                    }`}
+                  >
+                    Huddles Hosted
+                  </p>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => toggleHuddleTab("participated")}
+                  className={`group text-left px-4 py-3 rounded-xl border transition-all cursor-pointer ${
+                    huddlePanelOpen && huddleTab === "participated"
+                      ? "bg-[#1F1D1A] border-[#1F1D1A] text-[#FAF7F2] shadow-xs"
+                      : "bg-[#FAF7F2] border-[#EAE2D6] hover:border-[#1F1D1A]/35"
+                  }`}
+                >
+                  <div className="flex items-center justify-between">
+                    <p
+                      className={`text-2xl font-bold font-display ${
+                        huddlePanelOpen && huddleTab === "participated"
+                          ? "text-[#FAF7F2]"
+                          : "text-[#1F1D1A]"
+                      }`}
+                    >
+                      {stats.participated_count}
+                    </p>
+                    <span
+                      className={`w-2 h-2 rounded-full transition-colors ${
+                        huddlePanelOpen && huddleTab === "participated"
+                          ? "bg-[#6FB59F]"
+                          : "bg-[#D9D0C3] group-hover:bg-[#2F5D50]"
+                      }`}
+                    />
+                  </div>
+                  <p
+                    className={`text-xs mt-0.5 ${
+                      huddlePanelOpen && huddleTab === "participated"
+                        ? "text-[#D7CEC0]"
+                        : "text-[#6D6458]"
+                    }`}
+                  >
+                    Huddles Participated
+                  </p>
+                </button>
               </div>
-              <div className="px-4 py-2.5 rounded-xl bg-[#FAF7F2] border border-[#EAE2D6]">
-                <p className="text-xl font-bold font-display text-[#1F1D1A]">
-                  {stats.total_posts}
-                </p>
-                <p className="text-xs text-[#6D6458]">Huddles Hosted</p>
-              </div>
+
+              {huddlePanelOpen && (
+                <div className="rounded-2xl border border-[#E5DDD0] bg-[#FAF7F2]/80 p-4 sm:p-5 space-y-4">
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="inline-flex p-1 rounded-xl bg-[#EFE9DE]">
+                      <button
+                        type="button"
+                        onClick={() => setHuddleTab("hosted")}
+                        className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all ${
+                          huddleTab === "hosted"
+                            ? "bg-white text-[#1F1D1A] shadow-2xs"
+                            : "text-[#6D6458] hover:text-[#1F1D1A]"
+                        }`}
+                      >
+                        Hosted · {hostedPosts.length}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setHuddleTab("participated")}
+                        className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all ${
+                          huddleTab === "participated"
+                            ? "bg-white text-[#1F1D1A] shadow-2xs"
+                            : "text-[#6D6458] hover:text-[#1F1D1A]"
+                        }`}
+                      >
+                        Participated · {participatedPosts.length}
+                      </button>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => setHuddlePanelOpen(false)}
+                      aria-label="Close huddles list"
+                      className="p-1.5 rounded-lg text-[#7A7164] hover:text-[#1F1D1A] hover:bg-[#EFE9DE] transition-colors"
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
+                  </div>
+
+                  {huddleTab === "hosted" ? (
+                    hostedPosts.length === 0 ? (
+                      <p className="text-sm text-[#7A7164] py-2">
+                        {profile.name.split(" ")[0]} hasn&apos;t hosted any Huddles yet.
+                      </p>
+                    ) : (
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                        {hostedPosts.map((p) => {
+                          const fbCount = feedbackCountForPost(p.id);
+                          return (
+                            <div
+                              key={p.id}
+                              onClick={() =>
+                                openFeedbackPopout({
+                                  id: p.id,
+                                  title: p.title,
+                                  role: "hosted",
+                                  format: p.format,
+                                  status: p.status,
+                                })
+                              }
+                              className="group p-4 rounded-xl border border-[#E6DED0] bg-white hover:border-[#1F1D1A]/30 hover:shadow-xs transition-all cursor-pointer flex flex-col justify-between gap-3"
+                            >
+                              <div className="space-y-2">
+                                <div className="flex items-center justify-between gap-2">
+                                  <div className="flex items-center gap-1.5">
+                                    <span
+                                      className={`px-2 py-0.5 rounded-full text-[10px] font-semibold uppercase tracking-wide ${
+                                        POST_STATUS_STYLES[p.status] ||
+                                        "bg-[#EFE9DE] text-[#6D6458]"
+                                      }`}
+                                    >
+                                      {p.status}
+                                    </span>
+                                    <FormatBadge format={p.format} />
+                                  </div>
+                                  <span className="inline-flex items-center gap-1 text-[11px] text-[#7A7164]">
+                                    <Users className="w-3 h-3" />
+                                    {p.participant_count}
+                                  </span>
+                                </div>
+
+                                <h3 className="font-display text-base font-semibold text-[#1F1D1A] leading-snug group-hover:text-[#C85A3A] transition-colors">
+                                  {p.title}
+                                </h3>
+                                <p className="text-xs text-[#6D6458] line-clamp-2 leading-relaxed">
+                                  {p.description}
+                                </p>
+                              </div>
+
+                              <div className="flex items-center justify-between gap-2 pt-2 border-t border-[#F3EDE3]">
+                                <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-[#6D6458] group-hover:text-[#1F1D1A] transition-colors">
+                                  <MessageSquareQuote className="w-3.5 h-3.5 text-[#C85A3A]" />
+                                  {fbCount > 0
+                                    ? `${fbCount} feedback ${fbCount === 1 ? "note" : "notes"}`
+                                    : "Feedback"}
+                                </span>
+
+                                {isOwnProfile ? (
+                                  <Link
+                                    to="/my-huddles"
+                                    onClick={(e) => e.stopPropagation()}
+                                    className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#1F1D1A] hover:text-[#C85A3A]"
+                                  >
+                                    Manage
+                                    <ArrowUpRight className="w-3 h-3" />
+                                  </Link>
+                                ) : p.status === "open" ? (
+                                  <Link
+                                    to="/feed"
+                                    onClick={(e) => e.stopPropagation()}
+                                    className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#1F1D1A] hover:text-[#C85A3A]"
+                                  >
+                                    In Feed
+                                    <ArrowUpRight className="w-3 h-3" />
+                                  </Link>
+                                ) : null}
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )
+                  ) : participatedPosts.length === 0 ? (
+                    <p className="text-sm text-[#7A7164] py-2">
+                      {profile.name.split(" ")[0]} hasn&apos;t joined any Huddles as a participant yet.
+                    </p>
+                  ) : (
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                      {participatedPosts.map((p) => {
+                        const fbCount = feedbackCountForPost(p.id);
+                        return (
+                          <div
+                            key={p.id}
+                            onClick={() =>
+                              openFeedbackPopout({
+                                id: p.id,
+                                title: p.title,
+                                role: "participated",
+                                format: p.format,
+                                status: p.status,
+                                hostName: p.host.name,
+                              })
+                            }
+                            className="group p-4 rounded-xl border border-[#E6DED0] bg-white hover:border-[#2F5D50]/45 hover:shadow-xs transition-all cursor-pointer flex flex-col justify-between gap-3"
+                          >
+                            <div className="space-y-2">
+                              <div className="flex items-center justify-between gap-2">
+                                <div className="flex items-center gap-1.5">
+                                  <span
+                                    className={`px-2 py-0.5 rounded-full text-[10px] font-semibold uppercase tracking-wide ${
+                                      POST_STATUS_STYLES[p.status] ||
+                                      "bg-[#EFE9DE] text-[#6D6458]"
+                                    }`}
+                                  >
+                                    {p.status}
+                                  </span>
+                                  <FormatBadge format={p.format} />
+                                </div>
+                                {p.date_status && (
+                                  <span className="text-[11px] font-medium text-[#2F5D50] capitalize">
+                                    Date {p.date_status}
+                                  </span>
+                                )}
+                              </div>
+
+                              <h3 className="font-display text-base font-semibold text-[#1F1D1A] leading-snug group-hover:text-[#2F5D50] transition-colors">
+                                {p.title}
+                              </h3>
+                              <p className="text-xs text-[#6D6458] line-clamp-2 leading-relaxed">
+                                {p.description}
+                              </p>
+                            </div>
+
+                            <div className="flex items-center justify-between gap-2 pt-2 border-t border-[#F3EDE3]">
+                              <div className="flex items-center gap-2 min-w-0">
+                                <Avatar
+                                  name={p.host.name}
+                                  color={p.host.avatar_color}
+                                  size="xs"
+                                />
+                                <Link
+                                  to={`/profile/${p.host.id}`}
+                                  onClick={(e) => e.stopPropagation()}
+                                  className="text-[11px] text-[#574F45] hover:text-[#1F1D1A] truncate"
+                                >
+                                  by <span className="font-semibold">{p.host.name}</span>
+                                </Link>
+                              </div>
+
+                              <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#2F5D50] shrink-0">
+                                <MessageSquareQuote className="w-3.5 h-3.5" />
+                                {fbCount > 0 ? `${fbCount} note${fbCount === 1 ? "" : "s"}` : "Feedback"}
+                              </span>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
@@ -1018,37 +1430,164 @@ export default function ProfilePage() {
         </section>
       )}
 
-      <section className="bg-[#FFFDF9] border border-[#E8E1D5] rounded-2xl p-6 shadow-2xs space-y-4">
-        <h2 className="font-display text-xl font-semibold">
-          Open Huddles by {profile.name.split(" ")[0]}
-        </h2>
-        {posts.length === 0 ? (
-          <p className="text-sm text-[#7A7164]">No open Huddles right now.</p>
-        ) : (
-          <div className="space-y-3">
-            {posts.map((p) => (
-              <div
-                key={p.id}
-                className="p-4 rounded-xl border border-[#EAE2D6] bg-[#FAF7F2] flex flex-col sm:flex-row sm:items-center justify-between gap-3"
-              >
-                <div className="space-y-1">
-                  <div className="flex items-center gap-2">
-                    <FormatBadge format={p.format} />
-                  </div>
-                  <h3 className="font-display text-lg font-semibold text-[#1F1D1A]">{p.title}</h3>
-                  <p className="text-xs text-[#6D6458] line-clamp-2">{p.description}</p>
+      {/* Feedback Pop-out Modal when visiting a Huddle */}
+      {selectedHuddle && (
+        <div
+          onClick={() => setSelectedHuddle(null)}
+          className="fixed inset-0 z-50 bg-[#1F1D1A]/35 backdrop-blur-[2px] flex items-center justify-center p-4"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-lg max-h-[85vh] overflow-y-auto rounded-2xl bg-[#FFFDF9] border border-[#E8E1D5] shadow-xl p-6 space-y-5"
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div className="space-y-1.5 min-w-0">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="px-2.5 py-0.5 rounded-full bg-[#EFE9DE] text-[10px] font-semibold uppercase tracking-wide text-[#5B5246]">
+                    {selectedHuddle.role === "hosted" ? "Hosted Idea" : "Participated"}
+                  </span>
+                  <FormatBadge format={selectedHuddle.format} />
+                  {selectedHuddle.hostName && (
+                    <span className="text-[11px] text-[#7A7164]">
+                      Hosted by {selectedHuddle.hostName}
+                    </span>
+                  )}
                 </div>
-                <Link
-                  to={isOwnProfile ? "/my-huddles" : "/feed"}
-                  className="px-3.5 py-2 rounded-xl bg-[#1F1D1A] text-white text-xs font-semibold shrink-0 text-center"
-                >
-                  {isOwnProfile ? "Manage →" : "See in Feed →"}
-                </Link>
+                <h3 className="font-display text-xl font-semibold text-[#1F1D1A] leading-snug">
+                  {selectedHuddle.title}
+                </h3>
+                <p className="text-xs text-[#7A7164]">
+                  How {profile.name.split(" ")[0]} performed in this Huddle
+                </p>
               </div>
-            ))}
+
+              <button
+                type="button"
+                onClick={() => setSelectedHuddle(null)}
+                aria-label="Close feedback pop-out"
+                className="p-1.5 rounded-lg text-[#7A7164] hover:text-[#1F1D1A] hover:bg-[#FAF7F2]"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {selectedHuddleFeedback.length === 0 ? (
+              <div className="p-4 rounded-xl bg-[#FAF7F2] border border-[#EAE2D6] text-xs text-[#7A7164]">
+                No peer feedback recorded for this Huddle yet.
+              </div>
+            ) : (
+              <div className="space-y-3">
+                {selectedHuddleFeedback.map((fb) => (
+                  <div
+                    key={fb.id}
+                    className="p-4 rounded-xl bg-[#FAF7F2] border border-[#EAE2D6] space-y-2.5"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <Link
+                        to={`/profile/${fb.reviewer.id}`}
+                        onClick={() => setSelectedHuddle(null)}
+                        className="flex items-center gap-2.5 min-w-0 group"
+                      >
+                        <Avatar
+                          name={fb.reviewer.name}
+                          color={fb.reviewer.avatar_color}
+                          size="sm"
+                        />
+                        <div className="min-w-0">
+                          <p className="text-sm font-semibold text-[#1F1D1A] truncate group-hover:text-[#C85A3A]">
+                            {fb.reviewer.name}
+                          </p>
+                          <p className="text-[11px] text-[#7A7164] truncate">
+                            {fb.reviewer.headline || "Huddle Member"}
+                          </p>
+                        </div>
+                      </Link>
+
+                      <div className="flex items-center gap-2 shrink-0">
+                        {fb.highlight_tag && (
+                          <span className="px-2.5 py-0.5 rounded-full bg-white border border-[#E2D9CA] text-[11px] font-medium text-[#4C453B]">
+                            {fb.highlight_tag}
+                          </span>
+                        )}
+                        {currentUser?.id === fb.reviewer_id && (
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteFeedback(fb.id)}
+                            title="Delete your feedback"
+                            className="p-1 rounded-lg text-[#8C8275] hover:text-[#B34B2D] hover:bg-[#FDF1EC]"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        )}
+                      </div>
+                    </div>
+
+                    <p className="text-xs sm:text-[13px] text-[#3E3831] leading-relaxed">
+                      &ldquo;{fb.comment}&rdquo;
+                    </p>
+                    <p className="text-[11px] text-[#8C8275]">
+                      {formatRelativeDate(fb.created_at)}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {!isOwnProfile && currentUser && (
+              <form
+                onSubmit={handleFeedbackSubmit}
+                className="pt-4 border-t border-[#EFE9DE] space-y-3"
+              >
+                <p className="text-xs font-semibold uppercase tracking-wider text-[#6D6458]">
+                  Add Feedback on This Huddle
+                </p>
+
+                {fbError && (
+                  <p className="text-xs font-medium text-[#B34B2D] bg-[#FDF1EC] border border-[#F6D6C9] px-3 py-2 rounded-lg">
+                    {fbError}
+                  </p>
+                )}
+
+                <div className="flex flex-wrap gap-1.5">
+                  {FEEDBACK_TAGS.map((tag) => (
+                    <button
+                      key={tag}
+                      type="button"
+                      onClick={() => setFbTag(tag === fbTag ? "" : tag)}
+                      className={`px-2.5 py-1 rounded-full text-[11px] font-medium border transition-colors ${
+                        fbTag === tag
+                          ? "bg-[#1F1D1A] text-white border-[#1F1D1A]"
+                          : "bg-white text-[#574F45] border-[#DED6C8] hover:border-[#1F1D1A]"
+                      }`}
+                    >
+                      {tag}
+                    </button>
+                  ))}
+                </div>
+
+                <textarea
+                  rows={2}
+                  required
+                  value={fbComment}
+                  onChange={(e) => setFbComment(e.target.value)}
+                  placeholder={`Share how ${profile.name.split(" ")[0]} contributed in this session...`}
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-[#DED6C8] bg-white text-sm"
+                />
+
+                <div className="flex justify-end">
+                  <button
+                    type="submit"
+                    disabled={fbSubmitting}
+                    className="px-4 py-2 rounded-xl bg-[#1F1D1A] hover:bg-[#332F2A] text-white text-xs font-semibold disabled:opacity-60"
+                  >
+                    {fbSubmitting ? "Saving..." : "Post Feedback"}
+                  </button>
+                </div>
+              </form>
+            )}
           </div>
-        )}
-      </section>
+        </div>
+      )}
     </div>
   );
 }

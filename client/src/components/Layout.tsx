@@ -30,8 +30,8 @@ export default function Layout() {
       to: "/messages",
       label: "Messages",
       icon: MessageCircle,
-      badge: badges.conversations > 0 ? badges.conversations : null,
-      badgeMuted: true,
+      badge: badges.unseenConversations > 0 ? badges.unseenConversations : null,
+      badgeMuted: false,
     },
     { to: "/profile", label: "Profile", icon: UserIcon },
   ];

@@ -27,7 +27,7 @@ interface AuthContextValue {
   demoUsers: User[];
   loading: boolean;
   socket: Socket | null;
-  badges: { pendingRequests: number; conversations: number };
+  badges: { pendingRequests: number; unseenConversations: number };
   refreshBadges: () => Promise<void>;
   login: (email: string, password: string) => Promise<User>;
   register: (payload: RegisterPayload) => Promise<User>;
@@ -42,7 +42,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [demoUsers, setDemoUsers] = useState<User[]>([]);
   const [loading, setLoading] = useState(true);
   const [socket, setSocket] = useState<Socket | null>(null);
-  const [badges, setBadges] = useState({ pendingRequests: 0, conversations: 0 });
+  const [badges, setBadges] = useState({ pendingRequests: 0, unseenConversations: 0 });
 
   const fetchDemoUsers = useCallback(async () => {
     try {
@@ -55,7 +55,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const refreshBadges = useCallback(async () => {
     if (!getToken()) {
-      setBadges({ pendingRequests: 0, conversations: 0 });
+      setBadges({ pendingRequests: 0, unseenConversations: 0 });
       return;
     }
     try {
@@ -67,9 +67,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         (acc, p) => acc + (p.requests || []).filter((r) => r.status === "pending").length,
         0
       );
+      const unseenConversations = (convosRes.conversations || []).filter(
+        (c) => c.has_unseen
+      ).length;
       setBadges({
         pendingRequests,
-        conversations: (convosRes.conversations || []).length,
+        unseenConversations,
       });
     } catch {
       // ignore
@@ -116,6 +119,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     s.on("request:created", () => refreshBadges());
     s.on("request:updated", () => refreshBadges());
     s.on("conversation:created", () => refreshBadges());
+    s.on("notification:message", () => refreshBadges());
+    s.on("date:updated", () => refreshBadges());
 
     setSocket(s);
     return () => {
@@ -159,7 +164,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const logout = () => {
     setToken(null);
     setUser(null);
-    setBadges({ pendingRequests: 0, conversations: 0 });
+    setBadges({ pendingRequests: 0, unseenConversations: 0 });
   };
 
   return (
