@@ -12,7 +12,7 @@ export default defineConfig({
         changeOrigin: true,
       },
       "/socket.io": {
-        target: "http://localhost:4000",
+        target: "http://localhost:4003",
         ws: true,
       },
     },

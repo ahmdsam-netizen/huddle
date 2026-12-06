@@ -1,7 +1,7 @@
 import express, { type Request, type Response } from "express";
 import type { QueryResultRow } from "pg";
-import type { Server } from "socket.io";
 import { query, safeJsonParse, withTransaction } from "../db.js";
+import { emitSocketEvent, emitSocketEvents, type SocketEmitItem } from "../lib/socketClient.js";
 import { requireAuth } from "../middleware/auth.js";
 import type { DateProposalMetadata, GroupMember, Message, MessageType } from "../types.js";
 
@@ -423,19 +423,28 @@ router.post("/:id/messages", requireAuth, async (req: Request, res: Response) =>
       [message.id, convoId, userId]
     );
 
-    const io = req.app.get("io") as Server | undefined;
-    if (io) {
-      io.to(`conversation:${convoId}`).emit("message:new", message);
-      for (const m of convo.members) {
-        if (m.id !== userId) {
-          io.to(`user:${m.id}`).emit("notification:message", {
-            conversation_id: convoId,
-            message,
-            sender_name: req.user!.name,
-          });
-        }
-      }
+    const events: SocketEmitItem[] = [
+      {
+        rooms: [`conversation:${convoId}`],
+        event: "message:new",
+        payload: message,
+      },
+    ];
+    const otherUserRooms = convo.members
+      .filter((m) => m.id !== userId)
+      .map((m) => `user:${m.id}`);
+    if (otherUserRooms.length > 0) {
+      events.push({
+        rooms: otherUserRooms,
+        event: "notification:message",
+        payload: {
+          conversation_id: convoId,
+          message,
+          sender_name: req.user!.name,
+        },
+      });
     }
+    void emitSocketEvents(events);
 
     res.status(201).json({ message });
   } catch (err) {
@@ -515,21 +524,18 @@ router.post("/:id/date-proposal", requireAuth, async (req: Request, res: Respons
       ]);
     });
 
-    const io = req.app.get("io") as Server | undefined;
-    if (io) {
-      io.to(`conversation:${convoId}`).emit("date:updated", {
+    const dateRooms = [
+      `conversation:${convoId}`,
+      ...convo.members.filter((m) => m.id !== userId).map((m) => `user:${m.id}`),
+    ];
+    void emitSocketEvent(
+      "date:updated",
+      {
         conversation_id: convoId,
         knowledge_date: createdDate,
-      });
-      for (const m of convo.members) {
-        if (m.id !== userId) {
-          io.to(`user:${m.id}`).emit("date:updated", {
-            conversation_id: convoId,
-            knowledge_date: createdDate,
-          });
-        }
-      }
-    }
+      },
+      dateRooms
+    );
 
     res.status(201).json({ knowledge_date: createdDate });
   } catch (err) {
@@ -604,13 +610,14 @@ router.post("/:id/date-proposal/:dateId/vote", requireAuth, async (req: Request,
     const votesMap = await getVotesByDateIds([dateId], userId);
     const votes = votesMap.get(dateId);
 
-    const io = req.app.get("io") as Server | undefined;
-    if (io) {
-      io.to(`conversation:${convoId}`).emit("date:updated", {
+    void emitSocketEvent(
+      "date:updated",
+      {
         conversation_id: convoId,
         knowledge_date: kd,
-      });
-    }
+      },
+      `conversation:${convoId}`
+    );
 
     res.json({ votes });
   } catch (err) {
@@ -716,22 +723,25 @@ router.patch("/:id/date-proposal/:dateId", requireAuth, async (req: Request, res
       );
     });
 
-    const io = req.app.get("io") as Server | undefined;
-    if (io) {
-      io.to(`conversation:${convoId}`).emit("message:new", sysMessage);
-      io.to(`conversation:${convoId}`).emit("date:updated", {
-        conversation_id: convoId,
-        knowledge_date: updatedDate,
-      });
-      for (const m of convo.members) {
-        if (m.id !== userId) {
-          io.to(`user:${m.id}`).emit("date:updated", {
-            conversation_id: convoId,
-            knowledge_date: updatedDate,
-          });
-        }
-      }
-    }
+    const dateRooms = [
+      `conversation:${convoId}`,
+      ...convo.members.filter((m) => m.id !== userId).map((m) => `user:${m.id}`),
+    ];
+    void emitSocketEvents([
+      {
+        rooms: [`conversation:${convoId}`],
+        event: "message:new",
+        payload: sysMessage,
+      },
+      {
+        rooms: dateRooms,
+        event: "date:updated",
+        payload: {
+          conversation_id: convoId,
+          knowledge_date: updatedDate,
+        },
+      },
+    ]);
 
     res.json({ knowledge_date: updatedDate, message: sysMessage });
   } catch (err) {

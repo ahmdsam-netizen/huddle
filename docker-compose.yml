@@ -17,20 +17,99 @@ services:
       timeout: 5s
       retries: 10
 
-  server:
+  backend:
     build:
       context: ./server
       dockerfile: Dockerfile
-    container_name: huddle-server
+    container_name: huddle-backend
     restart: unless-stopped
     depends_on:
       postgres:
         condition: service_healthy
     environment:
-      PORT: 4000
+      PORT: 4001
       DATABASE_URL: postgresql://${POSTGRES_USER:-huddle}:${POSTGRES_PASSWORD:-huddle_secret}@postgres:5432/${POSTGRES_DB:-huddle}
       JWT_SECRET: ${JWT_SECRET:-huddle-dev-secret-change-in-production}
       CLIENT_URL: ${CLIENT_URL:-http://localhost:5173}
+      SOCKET_SERVER_URL: http://socket-server:4003
+      INTERNAL_SERVICE_SECRET: ${INTERNAL_SERVICE_SECRET:-huddle-internal-dev-secret}
+    ports:
+      - "4001:4001"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:4001/api/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+  feed-engine:
+    build:
+      context: ./feed-engine
+      dockerfile: Dockerfile
+    container_name: huddle-feed-engine
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      backend:
+        condition: service_healthy
+    environment:
+      PORT: 4002
+      DATABASE_URL: postgresql://${POSTGRES_USER:-huddle}:${POSTGRES_PASSWORD:-huddle_secret}@postgres:5432/${POSTGRES_DB:-huddle}
+      JWT_SECRET: ${JWT_SECRET:-huddle-dev-secret-change-in-production}
+      CLIENT_URL: ${CLIENT_URL:-http://localhost:5173}
+    ports:
+      - "4002:4002"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:4002/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+  socket-server:
+    build:
+      context: ./socket-server
+      dockerfile: Dockerfile
+    container_name: huddle-socket-server
+    restart: unless-stopped
+    depends_on:
+      backend:
+        condition: service_healthy
+    environment:
+      PORT: 4003
+      JWT_SECRET: ${JWT_SECRET:-huddle-dev-secret-change-in-production}
+      CLIENT_URL: ${CLIENT_URL:-http://localhost:5173}
+      BACKEND_URL: http://backend:4001
+      INTERNAL_SERVICE_SECRET: ${INTERNAL_SERVICE_SECRET:-huddle-internal-dev-secret}
+    ports:
+      - "4003:4003"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:4003/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+  gateway:
+    build:
+      context: ./gateway
+      dockerfile: Dockerfile
+    container_name: huddle-gateway
+    restart: unless-stopped
+    depends_on:
+      backend:
+        condition: service_healthy
+      feed-engine:
+        condition: service_healthy
+      socket-server:
+        condition: service_healthy
+    environment:
+      PORT: 4000
+      CLIENT_URL: ${CLIENT_URL:-http://localhost:5173}
+      BACKEND_URL: http://backend:4001
+      FEED_ENGINE_URL: http://feed-engine:4002
+      SOCKET_SERVER_URL: http://socket-server:4003
     ports:
       - "4000:4000"
     healthcheck:
@@ -47,7 +126,9 @@ services:
     container_name: huddle-client
     restart: unless-stopped
     depends_on:
-      server:
+      gateway:
+        condition: service_healthy
+      socket-server:
         condition: service_healthy
     ports:
       - "5173:80"

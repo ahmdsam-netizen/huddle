@@ -110,7 +110,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       return;
     }
 
-    const socketUrl = import.meta.env.VITE_API_URL || undefined;
+    const socketUrl =
+      import.meta.env.VITE_SOCKET_URL || import.meta.env.VITE_API_URL || undefined;
     const s = io(socketUrl, {
       auth: { token },
       transports: ["websocket", "polling"],

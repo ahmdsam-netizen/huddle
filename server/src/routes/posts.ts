@@ -1,103 +1,9 @@
 import express, { type Request, type Response } from "express";
 import { formatPost, query, safeJsonParse } from "../db.js";
-import { optionalAuth, requireAuth } from "../middleware/auth.js";
+import { emitSocketEvent } from "../lib/socketClient.js";
+import { requireAuth } from "../middleware/auth.js";
 
 const router = express.Router();
-
-// Feed: list open posts (with optional search, tag, format filters)
-router.get("/", optionalAuth, async (req: Request, res: Response) => {
-  try {
-    const search = typeof req.query.search === "string" ? req.query.search : "";
-    const tag = typeof req.query.tag === "string" ? req.query.tag : "";
-    const format = typeof req.query.format === "string" ? req.query.format : "";
-    const status = typeof req.query.status === "string" ? req.query.status : "open";
-
-    let sql = `
-      SELECT p.*,
-             u.name AS author_name,
-             u.headline AS author_headline,
-             u.avatar_color AS author_avatar_color,
-             u.location AS author_location,
-             c.id AS group_conversation_id,
-             (SELECT COUNT(*)::int FROM huddle_requests hr WHERE hr.post_id = p.id) AS request_count,
-             (SELECT COUNT(*)::int FROM huddle_requests hr WHERE hr.post_id = p.id AND hr.status = 'approved') AS approved_count
-      FROM posts p
-      JOIN users u ON u.id = p.author_id
-      LEFT JOIN conversations c ON c.post_id = p.id
-      WHERE 1=1
-    `;
-    const params: unknown[] = [];
-
-    if (status && status !== "all") {
-      params.push(status);
-      sql += ` AND p.status = $${params.length}`;
-    }
-
-    if (format && ["in-person", "virtual", "either"].includes(format)) {
-      params.push(format);
-      sql += ` AND p.format = $${params.length}`;
-    }
-
-    if (search.trim()) {
-      params.push(`%${search.trim()}%`);
-      const idx = params.length;
-      sql += ` AND (p.title ILIKE $${idx} OR p.description ILIKE $${idx} OR p.tags::text ILIKE $${idx} OR u.name ILIKE $${idx})`;
-    }
-
-    sql += " ORDER BY p.created_at DESC, p.id DESC";
-
-    let { rows } = await query(sql, params);
-
-    if (tag.trim()) {
-      const needle = tag.trim().toLowerCase();
-      rows = rows.filter((row) =>
-        safeJsonParse<string[]>(row.tags, []).some((t) => t.toLowerCase() === needle)
-      );
-    }
-
-    const myReqMap = new Map<
-      number,
-      { id: number; status: string; note: string; conversation_id: number | null }
-    >();
-    if (req.user) {
-      const { rows: myReqs } = await query(
-        `SELECT hr.*, c.id AS conversation_id
-         FROM huddle_requests hr
-         LEFT JOIN conversations c ON c.post_id = hr.post_id
-         WHERE hr.requester_id = $1`,
-        [req.user.id]
-      );
-      for (const r of myReqs) {
-        myReqMap.set(Number(r.post_id), {
-          id: Number(r.id),
-          status: String(r.status),
-          note: String(r.note || ""),
-          conversation_id: r.status === "approved" && r.conversation_id ? Number(r.conversation_id) : null,
-        });
-      }
-    }
-
-    const posts = rows.map((row) => ({
-      ...formatPost(row)!,
-      author: {
-        id: Number(row.author_id),
-        name: String(row.author_name),
-        headline: String(row.author_headline || ""),
-        avatar_color: String(row.author_avatar_color),
-        location: String(row.author_location || ""),
-      },
-      group_conversation_id: row.group_conversation_id ? Number(row.group_conversation_id) : null,
-      request_count: Number(row.request_count),
-      approved_count: Number(row.approved_count),
-      my_request: myReqMap.get(Number(row.id)) || null,
-    }));
-
-    res.json({ posts });
-  } catch (err) {
-    console.error("Feed error:", err);
-    res.status(500).json({ error: "Failed to load feed posts." });
-  }
-});
 
 // My Posts: host's own posts + incoming requests + shared post group conversation
 router.get("/mine", requireAuth, async (req: Request, res: Response) => {
@@ -257,7 +163,11 @@ router.post("/", requireAuth, async (req: Request, res: Response) => {
       ]
     );
 
-    res.status(201).json({ post: formatPost(rows[0]) });
+    const post = formatPost(rows[0]);
+    if (post) {
+      void emitSocketEvent("post:updated", { post_id: post.id, action: "created" });
+    }
+    res.status(201).json({ post });
   } catch (err) {
     console.error("Create post error:", err);
     res.status(500).json({ error: "Failed to create post." });
@@ -355,7 +265,11 @@ router.patch("/:id", requireAuth, async (req: Request, res: Response) => {
       [nextTitle, nextDesc, nextTags, nextFormat, nextLoc, nextAvail, nextStatus, nextMaxMembers, postId]
     );
 
-    res.json({ post: formatPost(rows[0]) });
+    const post = formatPost(rows[0]);
+    if (post) {
+      void emitSocketEvent("post:updated", { post_id: post.id, status: post.status, action: "updated" });
+    }
+    res.json({ post });
   } catch (err) {
     console.error("Update post error:", err);
     res.status(500).json({ error: "Failed to update post." });
@@ -384,6 +298,7 @@ router.delete("/:id", requireAuth, async (req: Request, res: Response) => {
     }
 
     await query("DELETE FROM posts WHERE id = $1", [postId]);
+    void emitSocketEvent("post:updated", { post_id: postId, action: "deleted" });
     res.json({ ok: true });
   } catch (err) {
     console.error("Delete post error:", err);

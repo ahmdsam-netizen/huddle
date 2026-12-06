@@ -49,9 +49,9 @@ export default function AuthPage() {
   };
 
   return (
-    <div className="min-h-screen bg-[#FAF7F2] flex flex-col lg:flex-row">
+    <div className="min-h-screen bg-[#FAF7F2] dark:bg-[#141210] flex flex-col lg:flex-row">
       {/* Left Story Panel */}
-      <div className="lg:w-1/2 p-8 sm:p-12 lg:p-16 flex flex-col justify-between bg-[#1F1D1A] text-[#FAF7F2]">
+      <div className="lg:w-1/2 p-8 sm:p-12 lg:p-16 flex flex-col justify-between bg-[#1F1D1A] dark:bg-[#191613] text-[#FAF7F2] lg:dark:border-r lg:dark:border-[#2C2722]">
         <div>
           <div className="flex items-center gap-3 mb-12">
             <div className="w-10 h-10 rounded-xl bg-[#C85A3A] text-white flex items-center justify-center">
@@ -114,8 +114,8 @@ export default function AuthPage() {
       {/* Right Auth & Demo Panel */}
       <div className="lg:w-1/2 p-6 sm:p-12 lg:p-16 flex items-center justify-center">
         <div className="w-full max-w-md space-y-8">
-          <div className="bg-[#FFFDF9] border border-[#E8E1D5] rounded-2xl p-6 sm:p-8 shadow-xs">
-            <div className="flex gap-2 p-1 bg-[#F3EDE3] rounded-xl mb-6">
+          <div className="bg-[#FFFDF9] dark:bg-[#1C1916] border border-[#E8E1D5] dark:border-[#312B25] rounded-2xl p-6 sm:p-8 shadow-xs">
+            <div className="flex gap-2 p-1 bg-[#F3EDE3] dark:bg-[#26221E] rounded-xl mb-6">
               <button
                 type="button"
                 onClick={() => {
@@ -124,8 +124,8 @@ export default function AuthPage() {
                 }}
                 className={`flex-1 py-2 text-sm font-semibold rounded-lg transition-all ${
                   mode === "login"
-                    ? "bg-white text-[#1F1D1A] shadow-xs"
-                    : "text-[#6D6458] hover:text-[#1F1D1A]"
+                    ? "bg-white dark:bg-[#181512] text-[#1F1D1A] dark:text-[#F5EFE6] shadow-xs"
+                    : "text-[#6D6458] dark:text-[#A59B8E] hover:text-[#1F1D1A] dark:hover:text-[#F5EFE6]"
                 }`}
               >
                 Sign In
@@ -138,8 +138,8 @@ export default function AuthPage() {
                 }}
                 className={`flex-1 py-2 text-sm font-semibold rounded-lg transition-all ${
                   mode === "register"
-                    ? "bg-white text-[#1F1D1A] shadow-xs"
-                    : "text-[#6D6458] hover:text-[#1F1D1A]"
+                    ? "bg-white dark:bg-[#181512] text-[#1F1D1A] dark:text-[#F5EFE6] shadow-xs"
+                    : "text-[#6D6458] dark:text-[#A59B8E] hover:text-[#1F1D1A] dark:hover:text-[#F5EFE6]"
                 }`}
               >
                 Create Account
@@ -147,7 +147,7 @@ export default function AuthPage() {
             </div>
 
             {error && (
-              <div className="mb-4 p-3 rounded-xl bg-[#FDF1EC] border border-[#F2C6B6] text-[#B34B2D] text-sm">
+              <div className="mb-4 p-3 rounded-xl bg-[#FDF1EC] dark:bg-[#3A231C] border border-[#F2C6B6] dark:border-[#5C3529] text-[#B34B2D] dark:text-[#F2A88F] text-sm">
                 {error}
               </div>
             )}
@@ -156,7 +156,7 @@ export default function AuthPage() {
               {mode === "register" && (
                 <>
                   <div>
-                    <label className="block text-xs font-semibold uppercase tracking-wider text-[#6D6458] mb-1.5">
+                    <label className="block text-xs font-semibold uppercase tracking-wider text-[#6D6458] dark:text-[#A59B8E] mb-1.5">
                       Your Name
                     </label>
                     <input
@@ -165,12 +165,12 @@ export default function AuthPage() {
                       value={name}
                       onChange={(e) => setName(e.target.value)}
                       placeholder="e.g. Priya Sharma"
-                      className="w-full px-3.5 py-2.5 rounded-xl border border-[#DED6C8] bg-white text-sm focus:outline-none focus:ring-2 focus:ring-[#C85A3A]/30"
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-[#DED6C8] dark:border-[#3A332C] bg-white dark:bg-[#24201C] text-[#1F1D1A] dark:text-[#F5EFE6] placeholder:text-[#8C8275] text-sm focus:outline-none focus:ring-2 focus:ring-[#C85A3A]/30"
                     />
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
-                      <label className="block text-xs font-semibold uppercase tracking-wider text-[#6D6458] mb-1.5">
+                      <label className="block text-xs font-semibold uppercase tracking-wider text-[#6D6458] dark:text-[#A59B8E] mb-1.5">
                         Headline
                       </label>
                       <input
@@ -178,11 +178,11 @@ export default function AuthPage() {
                         value={headline}
                         onChange={(e) => setHeadline(e.target.value)}
                         placeholder="Designer & Baker"
-                        className="w-full px-3.5 py-2.5 rounded-xl border border-[#DED6C8] bg-white text-sm focus:outline-none focus:ring-2 focus:ring-[#C85A3A]/30"
+                        className="w-full px-3.5 py-2.5 rounded-xl border border-[#DED6C8] dark:border-[#3A332C] bg-white dark:bg-[#24201C] text-[#1F1D1A] dark:text-[#F5EFE6] placeholder:text-[#8C8275] text-sm focus:outline-none focus:ring-2 focus:ring-[#C85A3A]/30"
                       />
                     </div>
                     <div>
-                      <label className="block text-xs font-semibold uppercase tracking-wider text-[#6D6458] mb-1.5">
+                      <label className="block text-xs font-semibold uppercase tracking-wider text-[#6D6458] dark:text-[#A59B8E] mb-1.5">
                         City / Remote
                       </label>
                       <input
@@ -190,7 +190,7 @@ export default function AuthPage() {
                         value={location}
                         onChange={(e) => setLocation(e.target.value)}
                         placeholder="Mumbai / Remote"
-                        className="w-full px-3.5 py-2.5 rounded-xl border border-[#DED6C8] bg-white text-sm focus:outline-none focus:ring-2 focus:ring-[#C85A3A]/30"
+                        className="w-full px-3.5 py-2.5 rounded-xl border border-[#DED6C8] dark:border-[#3A332C] bg-white dark:bg-[#24201C] text-[#1F1D1A] dark:text-[#F5EFE6] placeholder:text-[#8C8275] text-sm focus:outline-none focus:ring-2 focus:ring-[#C85A3A]/30"
                       />
                     </div>
                   </div>
@@ -198,7 +198,7 @@ export default function AuthPage() {
               )}
 
               <div>
-                <label className="block text-xs font-semibold uppercase tracking-wider text-[#6D6458] mb-1.5">
+                <label className="block text-xs font-semibold uppercase tracking-wider text-[#6D6458] dark:text-[#A59B8E] mb-1.5">
                   Email
                 </label>
                 <input
@@ -207,12 +207,12 @@ export default function AuthPage() {
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="you@example.com"
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-[#DED6C8] bg-white text-sm focus:outline-none focus:ring-2 focus:ring-[#C85A3A]/30"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-[#DED6C8] dark:border-[#3A332C] bg-white dark:bg-[#24201C] text-[#1F1D1A] dark:text-[#F5EFE6] placeholder:text-[#8C8275] text-sm focus:outline-none focus:ring-2 focus:ring-[#C85A3A]/30"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-semibold uppercase tracking-wider text-[#6D6458] mb-1.5">
+                <label className="block text-xs font-semibold uppercase tracking-wider text-[#6D6458] dark:text-[#A59B8E] mb-1.5">
                   Password
                 </label>
                 <input
@@ -222,7 +222,7 @@ export default function AuthPage() {
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="At least 6 characters"
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-[#DED6C8] bg-white text-sm focus:outline-none focus:ring-2 focus:ring-[#C85A3A]/30"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-[#DED6C8] dark:border-[#3A332C] bg-white dark:bg-[#24201C] text-[#1F1D1A] dark:text-[#F5EFE6] placeholder:text-[#8C8275] text-sm focus:outline-none focus:ring-2 focus:ring-[#C85A3A]/30"
                 />
               </div>
 
@@ -242,8 +242,8 @@ export default function AuthPage() {
           </div>
 
           {demoUsers.length > 0 && (
-            <div className="bg-[#FFFDF9] border border-[#E8E1D5] rounded-2xl p-5">
-              <p className="text-xs font-semibold uppercase tracking-wider text-[#7A7164] mb-3">
+            <div className="bg-[#FFFDF9] dark:bg-[#1C1916] border border-[#E8E1D5] dark:border-[#312B25] rounded-2xl p-5">
+              <p className="text-xs font-semibold uppercase tracking-wider text-[#7A7164] dark:text-[#A59B8E] mb-3">
                 Or jump in instantly with a Demo Persona
               </p>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
@@ -253,12 +253,12 @@ export default function AuthPage() {
                     type="button"
                     disabled={submitting}
                     onClick={() => handleDemo(du.id)}
-                    className="flex items-center gap-2.5 p-2.5 rounded-xl border border-[#EAE3D7] bg-[#FAF7F2] hover:border-[#C85A3A] hover:bg-white text-left transition-all"
+                    className="flex items-center gap-2.5 p-2.5 rounded-xl border border-[#EAE3D7] dark:border-[#312B25] bg-[#FAF7F2] dark:bg-[#24201C] hover:border-[#C85A3A] dark:hover:border-[#E89275] hover:bg-white dark:hover:bg-[#2B2621] text-left transition-all"
                   >
                     <Avatar name={du.name} color={du.avatar_color} size="sm" />
                     <div className="min-w-0">
-                      <p className="text-xs font-semibold text-[#1F1D1A] truncate">{du.name}</p>
-                      <p className="text-[11px] text-[#7A7164] truncate">{du.location}</p>
+                      <p className="text-xs font-semibold text-[#1F1D1A] dark:text-[#F5EFE6] truncate">{du.name}</p>
+                      <p className="text-[11px] text-[#7A7164] dark:text-[#A59B8E] truncate">{du.location}</p>
                     </div>
                   </button>
                 ))}
