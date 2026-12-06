@@ -1,9 +1,11 @@
 import express, { type Request, type Response } from "express";
-import type { Server } from "socket.io";
 import { query, safeJsonParse, withTransaction } from "../db.js";
+import { emitSocketEvent, emitSocketEvents, type SocketEmitItem } from "../lib/socketClient.js";
 import { requireAuth } from "../middleware/auth.js";
 
 const router = express.Router();
+
+const MAX_PENDING_REQUESTS_PER_HUDDLE = 20;
 
 // Submit a casual "Count Me In" request on a post
 router.post("/posts/:postId/requests", requireAuth, async (req: Request, res: Response) => {
@@ -16,66 +18,108 @@ router.post("/posts/:postId/requests", requireAuth, async (req: Request, res: Re
     }
     const { note = "" } = (req.body || {}) as { note?: string };
 
-    const { rows: postRows } = await query("SELECT * FROM posts WHERE id = $1", [postId]);
-    const post = postRows[0];
-    if (!post) {
-      res.status(404).json({ error: "Post not found." });
-      return;
-    }
-    if (post.author_id === userId) {
-      res.status(400).json({ error: "You cannot request your own post." });
-      return;
-    }
-    if (post.status !== "open") {
-      res.status(400).json({
-        error: "This Knowledge Date post is no longer accepting requests.",
-      });
+    let postAuthorId = 0;
+    let errorResponse: { status: number; body: Record<string, unknown> } | null = null;
+    let created: Record<string, unknown> | null = null;
+
+    await withTransaction(async (client) => {
+      const { rows: postRows } = await client.query(
+        "SELECT * FROM posts WHERE id = $1 FOR UPDATE",
+        [postId]
+      );
+      const post = postRows[0];
+      if (!post) {
+        errorResponse = { status: 404, body: { error: "Post not found." } };
+        return;
+      }
+      postAuthorId = Number(post.author_id);
+      if (post.author_id === userId) {
+        errorResponse = { status: 400, body: { error: "You cannot request your own post." } };
+        return;
+      }
+      if (post.status !== "open") {
+        errorResponse = {
+          status: 400,
+          body: { error: "This Knowledge Date post is no longer accepting requests." },
+        };
+        return;
+      }
+
+      const { rows: approvedCountRows } = await client.query<{ cnt: number }>(
+        "SELECT COUNT(*)::int AS cnt FROM huddle_requests WHERE post_id = $1 AND status = 'approved'",
+        [postId]
+      );
+      const maxMembers = Number(post.max_members || 6);
+      if (Number(approvedCountRows[0]?.cnt || 0) + 1 >= maxMembers) {
+        errorResponse = {
+          status: 400,
+          body: { error: `This Huddle is already full (${maxMembers}/${maxMembers} people).` },
+        };
+        return;
+      }
+
+      const { rows: existingRows } = await client.query(
+        "SELECT * FROM huddle_requests WHERE post_id = $1 AND requester_id = $2",
+        [postId, userId]
+      );
+
+      if (existingRows.length > 0) {
+        errorResponse = {
+          status: 409,
+          body: {
+            error: "You have already sent a Count Me In request for this post.",
+            request: existingRows[0],
+          },
+        };
+        return;
+      }
+
+      const { rows: pendingCountRows } = await client.query<{ cnt: number }>(
+        "SELECT COUNT(*)::int AS cnt FROM huddle_requests WHERE post_id = $1 AND status = 'pending'",
+        [postId]
+      );
+      if (Number(pendingCountRows[0]?.cnt || 0) >= MAX_PENDING_REQUESTS_PER_HUDDLE) {
+        errorResponse = {
+          status: 429,
+          body: {
+            error: "This Huddle has too many pending requests. Please propose your request later.",
+          },
+        };
+        return;
+      }
+
+      const { rows: createdRows } = await client.query(
+        `INSERT INTO huddle_requests (post_id, requester_id, note, status)
+         VALUES ($1, $2, $3, 'pending')
+         RETURNING *`,
+        [postId, userId, note.trim()]
+      );
+      created = createdRows[0];
+    });
+
+    if (errorResponse !== null) {
+      const errResp = errorResponse as { status: number; body: Record<string, unknown> };
+      res.status(errResp.status).json(errResp.body);
       return;
     }
 
-    const { rows: approvedCountRows } = await query<{ cnt: number }>(
-      "SELECT COUNT(*)::int AS cnt FROM huddle_requests WHERE post_id = $1 AND status = 'approved'",
-      [postId]
-    );
-    const maxMembers = Number(post.max_members || 6);
-    if (Number(approvedCountRows[0]?.cnt || 0) + 1 >= maxMembers) {
-      res.status(400).json({
-        error: `This Huddle is already full (${maxMembers}/${maxMembers} people).`,
-      });
+    if (!created) {
+      res.status(500).json({ error: "Failed to send request." });
       return;
     }
 
-    const { rows: existingRows } = await query(
-      "SELECT * FROM huddle_requests WHERE post_id = $1 AND requester_id = $2",
-      [postId, userId]
-    );
-
-    if (existingRows.length > 0) {
-      res.status(409).json({
-        error: "You have already sent a Count Me In request for this post.",
-        request: existingRows[0],
-      });
-      return;
-    }
-
-    const { rows: createdRows } = await query(
-      `INSERT INTO huddle_requests (post_id, requester_id, note, status)
-       VALUES ($1, $2, $3, 'pending')
-       RETURNING *`,
-      [postId, userId, note.trim()]
-    );
-    const created = createdRows[0];
-
-    const io = req.app.get("io") as Server | undefined;
-    if (io) {
-      io.to(`user:${post.author_id}`).emit("request:created", {
+    const createdRecord = created as Record<string, unknown>;
+    void emitSocketEvent(
+      "request:created",
+      {
         post_id: postId,
-        request_id: created.id,
+        request_id: createdRecord.id,
         requester_name: req.user!.name,
-      });
-    }
+      },
+      `user:${postAuthorId}`
+    );
 
-    res.status(201).json({ request: created });
+    res.status(201).json({ request: createdRecord });
   } catch (err) {
     console.error("Create request error:", err);
     res.status(500).json({ error: "Failed to send request." });
@@ -328,30 +372,42 @@ router.patch("/requests/:id/respond", requireAuth, async (req: Request, res: Res
       return;
     }
 
-    const io = req.app.get("io") as Server | undefined;
-    if (io) {
-      const payload = {
-        request_id: requestId,
-        post_id: Number(row.post_id),
-        status: nextStatus,
-        conversation_id: conversationId,
-      };
-      io.to(`user:${row.requester_id}`).emit("request:updated", payload);
-      io.to(`user:${row.author_id}`).emit("request:updated", payload);
-      if (postAutoClosed) {
-        io.emit("post:updated", { post_id: Number(row.post_id), status: "closed" });
+    const payload = {
+      request_id: requestId,
+      post_id: Number(row.post_id),
+      status: nextStatus,
+      conversation_id: conversationId,
+    };
+    const events: SocketEmitItem[] = [
+      {
+        rooms: [`user:${row.requester_id}`, `user:${row.author_id}`],
+        event: "request:updated",
+        payload,
+      },
+    ];
+    if (postAutoClosed) {
+      events.push({
+        event: "post:updated",
+        payload: { post_id: Number(row.post_id), status: "closed" },
+      });
+    }
+    if (conversationId) {
+      if (joinSystemMsg) {
+        events.push({
+          rooms: [`conversation:${conversationId}`],
+          event: "message:new",
+          payload: joinSystemMsg,
+        });
       }
-      if (conversationId) {
-        if (joinSystemMsg) {
-          io.to(`conversation:${conversationId}`).emit("message:new", joinSystemMsg);
-        }
-        for (const mid of memberIds) {
-          io.to(`user:${mid}`).emit("conversation:created", {
-            conversation_id: conversationId,
-          });
-        }
+      if (memberIds.length > 0) {
+        events.push({
+          rooms: memberIds.map((mid) => `user:${mid}`),
+          event: "conversation:created",
+          payload: { conversation_id: conversationId },
+        });
       }
     }
+    void emitSocketEvents(events);
 
     res.json({
       id: requestId,

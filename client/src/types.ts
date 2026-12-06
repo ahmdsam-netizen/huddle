@@ -83,6 +83,7 @@ export interface FeedPost extends Post {
   group_conversation_id: number | null;
   request_count: number;
   approved_count: number;
+  pending_count?: number;
   my_request: {
     id: number;
     status: RequestStatus;

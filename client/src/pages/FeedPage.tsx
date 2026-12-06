@@ -1,7 +1,6 @@
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import {
-  Search,
   Sparkles,
   Clock,
   MapPin,
@@ -25,9 +24,6 @@ export default function FeedPage() {
 
   const [posts, setPosts] = useState<FeedPost[]>([]);
   const [loading, setLoading] = useState(true);
-  const [search, setSearch] = useState("");
-  const [formatFilter, setFormatFilter] = useState("");
-  const [tagFilter, setTagFilter] = useState("");
 
   const [activeRequestPostId, setActiveRequestPostId] = useState<number | null>(null);
   const [noteText, setNoteText] = useState("");
@@ -37,11 +33,7 @@ export default function FeedPage() {
   const loadPosts = useCallback(async () => {
     setLoading(true);
     try {
-      const params = new URLSearchParams();
-      if (search.trim()) params.set("search", search.trim());
-      if (formatFilter) params.set("format", formatFilter);
-      if (tagFilter) params.set("tag", tagFilter);
-      const data = await apiFetch<{ posts: FeedPost[] }>(`/posts?${params.toString()}`);
+      const data = await apiFetch<{ posts: FeedPost[] }>("/posts");
       setPosts(data.posts || []);
     } catch (err) {
       setToast({
@@ -51,11 +43,10 @@ export default function FeedPage() {
     } finally {
       setLoading(false);
     }
-  }, [search, formatFilter, tagFilter]);
+  }, []);
 
   useEffect(() => {
-    const timer = setTimeout(loadPosts, 150);
-    return () => clearTimeout(timer);
+    loadPosts();
   }, [loadPosts]);
 
   useEffect(() => {
@@ -69,19 +60,15 @@ export default function FeedPage() {
     };
   }, [socket, loadPosts]);
 
-  const popularTags = useMemo(() => {
-    const counts = new Map<string, number>();
-    posts.forEach((p) => {
-      (p.tags || []).forEach((t) => counts.set(t, (counts.get(t) || 0) + 1));
-    });
-    return Array.from(counts.entries())
-      .sort((a, b) => b[1] - a[1])
-      .slice(0, 8)
-      .map(([tag]) => tag);
-  }, [posts]);
-
-  const handleOpenComposer = (postId: number) => {
-    setActiveRequestPostId(postId);
+  const handleOpenComposer = (post: FeedPost) => {
+    if ((post.pending_count ?? 0) >= 20) {
+      setToast({
+        type: "error",
+        message: "This Huddle has too many pending requests. Please propose your request later.",
+      });
+      return;
+    }
+    setActiveRequestPostId(post.id);
     setNoteText("");
   };
 
@@ -152,73 +139,6 @@ export default function FeedPage() {
         </div>
       )}
 
-      {/* Search & Filters */}
-      <div className="bg-[#FFFDF9] dark:bg-[#1C1916] border border-[#E8E1D5] dark:border-[#312B25] rounded-2xl p-4 space-y-3 shadow-2xs">
-        <div className="flex flex-col sm:flex-row gap-3">
-          <div className="relative flex-1">
-            <Search className="w-4 h-4 text-[#8C8275] dark:text-[#8F8578] absolute left-3.5 top-1/2 -translate-y-1/2" />
-            <input
-              type="text"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search topics, tags, or hosts..."
-              className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-[#E2DAD0] dark:border-[#3A332C] bg-[#FAF7F2] dark:bg-[#24201C] text-[#1F1D1A] dark:text-[#F5EFE6] placeholder:text-[#8C8275] text-sm focus:bg-white dark:focus:bg-[#181512] focus:outline-none focus:ring-2 focus:ring-[#C85A3A]/30"
-            />
-          </div>
-
-          <div className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0">
-            {[
-              { value: "", label: "All Formats" },
-              { value: "virtual", label: "Virtual" },
-              { value: "in-person", label: "In-Person" },
-            ].map((opt) => (
-              <button
-                key={opt.value || "all"}
-                type="button"
-                onClick={() => setFormatFilter(opt.value)}
-                className={`px-3.5 py-2 rounded-xl text-xs font-semibold whitespace-nowrap transition-colors ${
-                  formatFilter === opt.value
-                    ? "bg-[#1F1D1A] text-[#FAF7F2] dark:bg-[#F5EFE6] dark:text-[#181512]"
-                    : "bg-[#F3EDE3] text-[#5B5246] hover:bg-[#E9E1D4] dark:bg-[#26221E] dark:text-[#C7BEB0] dark:hover:bg-[#302A24]"
-                }`}
-              >
-                {opt.label}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        {(popularTags.length > 0 || tagFilter) && (
-          <div className="flex items-center gap-2 flex-wrap pt-1">
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-[#8C8275] dark:text-[#8F8578]">
-              Topics:
-            </span>
-            {tagFilter && (
-              <button
-                type="button"
-                onClick={() => setTagFilter("")}
-                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-medium bg-[#C85A3A] text-white"
-              >
-                #{tagFilter}
-                <X className="w-3 h-3" />
-              </button>
-            )}
-            {popularTags
-              .filter((t) => t.toLowerCase() !== tagFilter.toLowerCase())
-              .map((tag) => (
-                <button
-                  key={tag}
-                  type="button"
-                  onClick={() => setTagFilter(tag)}
-                  className="px-2.5 py-1 rounded-full text-xs font-medium bg-[#F4EFE6] dark:bg-[#26221E] text-[#574F45] dark:text-[#C7BEB0] hover:bg-[#EAE2D4] dark:hover:bg-[#302A24] transition-colors"
-                >
-                  #{tag}
-                </button>
-              ))}
-          </div>
-        )}
-      </div>
-
       {/* Posts Feed */}
       {loading ? (
         <div className="space-y-4">
@@ -232,21 +152,17 @@ export default function FeedPage() {
       ) : posts.length === 0 ? (
         <div className="bg-[#FFFDF9] dark:bg-[#1C1916] border border-[#E8E1D5] dark:border-[#312B25] rounded-2xl p-10 text-center">
           <Sparkles className="w-8 h-8 text-[#C85A3A] dark:text-[#E89275] mx-auto mb-3" />
-          <h3 className="font-display text-xl font-semibold mb-1">No matching Huddles yet</h3>
+          <h3 className="font-display text-xl font-semibold mb-1">No Huddles yet</h3>
           <p className="text-sm text-[#6D6458] dark:text-[#A59B8E] mb-5">
-            Try clearing your filters or be the first to host a conversation on this topic.
+            Be the first to host a conversation on a topic you care about.
           </p>
-          <button
-            type="button"
-            onClick={() => {
-              setSearch("");
-              setFormatFilter("");
-              setTagFilter("");
-            }}
-            className="px-4 py-2 rounded-xl bg-[#1F1D1A] dark:bg-[#F5EFE6] text-white dark:text-[#181512] text-sm font-medium"
+          <Link
+            to="/start-huddle"
+            className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#1F1D1A] dark:bg-[#F5EFE6] text-white dark:text-[#181512] text-sm font-medium"
           >
-            Reset Filters
-          </button>
+            <PlusCircle className="w-4 h-4" />
+            Start a Huddle
+          </Link>
         </div>
       ) : (
         <div className="space-y-4">
@@ -303,14 +219,12 @@ export default function FeedPage() {
                 {post.tags?.length > 0 && (
                   <div className="flex flex-wrap gap-1.5 mb-4">
                     {post.tags.map((t) => (
-                      <button
+                      <span
                         key={t}
-                        type="button"
-                        onClick={() => setTagFilter(t)}
-                        className="px-2.5 py-1 rounded-lg bg-[#F5F0E7] dark:bg-[#26221E] hover:bg-[#EBE3D5] dark:hover:bg-[#302A24] text-xs font-medium text-[#574F45] dark:text-[#C7BEB0] transition-colors"
+                        className="px-2.5 py-1 rounded-lg bg-[#F5F0E7] dark:bg-[#26221E] text-xs font-medium text-[#574F45] dark:text-[#C7BEB0]"
                       >
                         #{t}
-                      </button>
+                      </span>
                     ))}
                   </div>
                 )}
@@ -443,7 +357,7 @@ export default function FeedPage() {
                       </span>
                       <button
                         type="button"
-                        onClick={() => handleOpenComposer(post.id)}
+                        onClick={() => handleOpenComposer(post)}
                         className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#C85A3A] hover:bg-[#B24D30] text-white text-sm font-semibold shadow-xs transition-colors"
                       >
                         <Sparkles className="w-4 h-4" />

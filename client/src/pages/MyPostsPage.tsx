@@ -17,6 +17,7 @@ import { apiFetch, formatDateTime, formatRelativeDate } from "../lib/api";
 import { useAuth } from "../context/AuthContext";
 import Avatar from "../components/Avatar";
 import FormatBadge from "../components/FormatBadge";
+import ProfileHoverCard from "../components/ProfileHoverCard";
 import type { MyPost, OutgoingRequest } from "../types";
 
 export default function MyPostsPage() {
@@ -28,6 +29,7 @@ export default function MyPostsPage() {
   const [outgoing, setOutgoing] = useState<OutgoingRequest[]>([]);
   const [loading, setLoading] = useState(true);
   const [busyKey, setBusyKey] = useState<string | null>(null);
+  const [expandedPosts, setExpandedPosts] = useState<Record<number, boolean>>({});
   const [feedback, setFeedback] = useState<{ type: "success" | "error"; message: string } | null>(
     null
   );
@@ -230,6 +232,8 @@ export default function MyPostsPage() {
               const maxMembers = post.max_members || 6;
               const currentMembers = approvedCount + 1;
               const isFull = currentMembers >= maxMembers;
+              const isExpanded = Boolean(expandedPosts[post.id]);
+              const visibleRequests = isExpanded ? requests : requests.slice(0, 2);
 
               return (
                 <section
@@ -330,7 +334,7 @@ export default function MyPostsPage() {
                       </p>
                     ) : (
                       <div className="space-y-3">
-                        {requests.map((req) => (
+                        {visibleRequests.map((req) => (
                           <div
                             key={req.id}
                             className="bg-white dark:bg-[#24201C] border border-[#E8E1D5] dark:border-[#312B25] rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
@@ -346,12 +350,17 @@ export default function MyPostsPage() {
                                 </Link>
                                 <div className="min-w-0">
                                   <div className="flex items-center gap-2 flex-wrap">
-                                    <Link
-                                      to={`/profile/${req.requester.id}`}
-                                      className="text-sm font-semibold text-[#1F1D1A] dark:text-[#F5EFE6] hover:text-[#C85A3A] dark:hover:text-[#E89275]"
+                                    <ProfileHoverCard
+                                      userId={req.requester.id}
+                                      initialUser={req.requester}
                                     >
-                                      {req.requester.name}
-                                    </Link>
+                                      <Link
+                                        to={`/profile/${req.requester.id}`}
+                                        className="text-sm font-semibold text-[#1F1D1A] dark:text-[#F5EFE6] hover:text-[#C85A3A] dark:hover:text-[#E89275]"
+                                      >
+                                        {req.requester.name}
+                                      </Link>
+                                    </ProfileHoverCard>
                                     <span className="text-xs text-[#8C8275] dark:text-[#8F8578]">
                                       · {formatRelativeDate(req.created_at)}
                                     </span>
@@ -432,6 +441,23 @@ export default function MyPostsPage() {
                             </div>
                           </div>
                         ))}
+
+                        {requests.length > 2 && (
+                          <div className="pt-1 flex justify-center">
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setExpandedPosts((prev) => ({
+                                  ...prev,
+                                  [post.id]: !isExpanded,
+                                }))
+                              }
+                              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border border-[#DED6C8] dark:border-[#3A332C] bg-white dark:bg-[#24201C] hover:bg-[#FAF7F2] dark:hover:bg-[#2B2621] text-xs font-semibold text-[#1F1D1A] dark:text-[#F5EFE6] transition-colors"
+                            >
+                              {isExpanded ? "Show less" : `Show more (${requests.length - 2} more)`}
+                            </button>
+                          </div>
+                        )}
                       </div>
                     )}
                   </div>

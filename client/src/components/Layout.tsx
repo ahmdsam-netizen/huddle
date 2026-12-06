@@ -53,14 +53,9 @@ export default function Layout() {
           <div className="w-10 h-10 rounded-xl bg-[#C85A3A] text-white flex items-center justify-center shadow-sm">
             <Coffee className="w-5 h-5" />
           </div>
-          <div>
-            <span className="font-display text-2xl font-bold tracking-tight text-[#1F1D1A] dark:text-[#F5EFE6]">
-              Huddle
-            </span>
-            <p className="text-[11px] text-[#7A7164] dark:text-[#A59B8E] tracking-wide uppercase font-medium">
-              Knowledge Dates
-            </p>
-          </div>
+          <span className="font-display text-2xl font-bold tracking-tight text-[#1F1D1A] dark:text-[#F5EFE6]">
+            Huddle
+          </span>
         </div>
 
         <nav className="flex-1 px-4 py-6 space-y-1.5">
