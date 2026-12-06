@@ -95,6 +95,14 @@ router.post("/posts/:postId/requests", requireAuth, async (req: Request, res: Re
         [postId, userId, note.trim()]
       );
       created = createdRows[0];
+
+      await client.query(
+        `INSERT INTO huddle_interests (post_id, user_id, preference)
+         VALUES ($1, $2, 'interesting')
+         ON CONFLICT (post_id, user_id)
+         DO UPDATE SET preference = 'interesting', updated_at = NOW()`,
+        [postId, userId]
+      );
     });
 
     if (errorResponse !== null) {
@@ -136,6 +144,7 @@ router.get("/requests/outgoing", requireAuth, async (req: Request, res: Response
               p.description AS post_description,
               p.tags AS post_tags,
               p.format AS post_format,
+              p.interaction_type AS post_interaction_type,
               p.location_or_link AS post_location_or_link,
               p.availability AS post_availability,
               p.status AS post_status,
@@ -182,6 +191,7 @@ router.get("/requests/outgoing", requireAuth, async (req: Request, res: Response
         description: String(r.post_description),
         tags: safeJsonParse<string[]>(r.post_tags, []),
         format: String(r.post_format),
+        interaction_type: String(r.post_interaction_type || "learn"),
         location_or_link: String(r.post_location_or_link || ""),
         availability: String(r.post_availability || ""),
         status: String(r.post_status),

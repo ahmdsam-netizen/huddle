@@ -7,6 +7,7 @@ export interface FeedPostCandidate {
   description: string;
   tags: string[];
   format: string;
+  interaction_type: string;
   location_or_link: string;
   availability: string;
   max_members: number;
@@ -23,6 +24,7 @@ export interface FeedPostCandidate {
   request_count: number;
   approved_count: number;
   pending_count?: number;
+  my_interest?: "interesting" | "not_interesting" | null;
   my_request: {
     id: number;
     status: string;
@@ -31,15 +33,26 @@ export interface FeedPostCandidate {
   } | null;
 }
 
+export interface InterestSignals {
+  likedTags: Map<string, number>;
+  dislikedTags: Map<string, number>;
+  likedInteractions: Map<string, number>;
+  dislikedInteractions: Map<string, number>;
+  likedAuthors: Set<number>;
+  dislikedAuthors: Set<number>;
+}
+
 /**
  * Scores and ranks Huddle posts for the feed.
  * Recency remains the primary signal so newly published Huddles surface immediately,
- * while tag affinity, seat availability, and location match break ties and elevate relevant posts.
+ * while tag affinity, user interesting/not-interesting signals, seat availability,
+ * and location match personalize and rank relevant posts.
  */
 export function rankFeedPosts(
   posts: FeedPostCandidate[],
   viewer: FeedViewer | null | undefined,
-  sortMode: "recommended" | "recent" = "recommended"
+  sortMode: "recommended" | "recent" = "recommended",
+  interestSignals?: InterestSignals
 ): FeedPostCandidate[] {
   if (sortMode === "recent") {
     return [...posts].sort((a, b) => {
@@ -64,6 +77,24 @@ export function rankFeedPosts(
         const norm = tag.toLowerCase();
         if (learnSet.has(norm)) affinityScore += 12;
         else if (shareSet.has(norm)) affinityScore += 6;
+
+        if (interestSignals) {
+          const likedCount = interestSignals.likedTags.get(norm) || 0;
+          const dislikedCount = interestSignals.dislikedTags.get(norm) || 0;
+          if (likedCount > 0) affinityScore += Math.min(24, likedCount * 10);
+          if (dislikedCount > 0) affinityScore -= Math.min(20, dislikedCount * 8);
+        }
+      }
+
+      if (interestSignals) {
+        const iType = (post.interaction_type || "learn").toLowerCase();
+        const likedInt = interestSignals.likedInteractions.get(iType) || 0;
+        const dislikedInt = interestSignals.dislikedInteractions.get(iType) || 0;
+        if (likedInt > 0) affinityScore += Math.min(12, likedInt * 4);
+        if (dislikedInt > 0) affinityScore -= Math.min(10, dislikedInt * 4);
+
+        if (interestSignals.likedAuthors.has(post.author_id)) affinityScore += 6;
+        if (interestSignals.dislikedAuthors.has(post.author_id)) affinityScore -= 8;
       }
 
       if (
@@ -75,10 +106,14 @@ export function rankFeedPosts(
       }
     }
 
+    let directInterestAdjustment = 0;
+    if (post.my_interest === "interesting") directInterestAdjustment = 25;
+    else if (post.my_interest === "not_interesting") directInterestAdjustment = -150;
+
     const seatsLeft = Math.max(0, (post.max_members || 6) - (post.approved_count + 1));
     const availabilityBoost = seatsLeft > 0 ? 5 : -20;
 
-    const totalScore = recencyScore + affinityScore + availabilityBoost;
+    const totalScore = recencyScore + affinityScore + availabilityBoost + directInterestAdjustment;
     return { post, totalScore };
   });
 

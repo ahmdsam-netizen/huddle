@@ -5,6 +5,11 @@ import { apiFetch, formatAvailability } from "../lib/api";
 import { useAuth } from "../context/AuthContext";
 import Avatar from "../components/Avatar";
 import FormatBadge from "../components/FormatBadge";
+import InteractionBadge, {
+  INTERACTION_META,
+  INTERACTION_OPTIONS,
+} from "../components/InteractionBadge";
+import type { PostInteractionType } from "../types";
 
 const SUGGESTED_TAGS = [
   "System Design",
@@ -25,6 +30,7 @@ export default function AddPostPage() {
 
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
+  const [interactionType, setInteractionType] = useState<PostInteractionType>("learn");
   const [format, setFormat] = useState<"virtual" | "in-person">("virtual");
   const [virtualLink, setVirtualLink] = useState("");
   const [inPersonLocation, setInPersonLocation] = useState("");
@@ -36,6 +42,7 @@ export default function AddPostPage() {
   const [submitting, setSubmitting] = useState(false);
 
   const locationOrLink = format === "virtual" ? virtualLink : inPersonLocation;
+  const activeInteraction = INTERACTION_META[interactionType];
 
   const addTag = (raw: string) => {
     const clean = raw.trim().replace(/^#/, "");
@@ -69,6 +76,7 @@ export default function AddPostPage() {
           title,
           description,
           format,
+          interaction_type: interactionType,
           location_or_link: locationOrLink,
           availability,
           max_members: maxMembers,
@@ -90,7 +98,7 @@ export default function AddPostPage() {
           Start a Huddle
         </h1>
         <p className="text-sm sm:text-base text-[#6D6458] dark:text-[#A59B8E] mt-1">
-          Share a topic you want to discuss, teach, or learn together. Everyone you approve joins this Huddle's group.
+          Set the intent and topic for your Huddle—whether you&apos;re looking to learn, teach, debate, or ask. Everyone you approve joins this Huddle&apos;s group.
         </p>
       </div>
 
@@ -106,6 +114,50 @@ export default function AddPostPage() {
           )}
 
           <div>
+            <label className="block text-xs font-semibold uppercase tracking-wider text-[#6D6458] dark:text-[#A59B8E] mb-2">
+              Interaction Type *
+            </label>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              {INTERACTION_OPTIONS.map((opt) => {
+                const Icon = opt.icon;
+                const isSelected = interactionType === opt.value;
+                return (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    onClick={() => setInteractionType(opt.value)}
+                    className={`p-3 rounded-xl border text-left transition-all flex items-start gap-2.5 ${
+                      isSelected
+                        ? "bg-[#1F1D1A] text-white border-[#1F1D1A] dark:bg-[#F5EFE6] dark:text-[#181512] dark:border-[#F5EFE6]"
+                        : "bg-white dark:bg-[#24201C] text-[#1F1D1A] dark:text-[#F5EFE6] border-[#DED6C8] dark:border-[#3A332C] hover:bg-[#FAF7F2] dark:hover:bg-[#2B2621]"
+                    }`}
+                  >
+                    <Icon
+                      className={`w-4 h-4 mt-0.5 shrink-0 ${
+                        isSelected
+                          ? "text-[#E89275] dark:text-[#C85A3A]"
+                          : "text-[#C85A3A] dark:text-[#E89275]"
+                      }`}
+                    />
+                    <div className="min-w-0">
+                      <p className="text-xs sm:text-sm font-semibold leading-tight">{opt.label}</p>
+                      <p
+                        className={`text-[11px] mt-0.5 leading-snug ${
+                          isSelected
+                            ? "text-[#D7CEC0] dark:text-[#574F45]"
+                            : "text-[#6D6458] dark:text-[#A59B8E]"
+                        }`}
+                      >
+                        {opt.shortHint}
+                      </p>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div>
             <label className="block text-xs font-semibold uppercase tracking-wider text-[#6D6458] dark:text-[#A59B8E] mb-1.5">
               Topic Title *
             </label>
@@ -115,21 +167,21 @@ export default function AddPostPage() {
               maxLength={120}
               value={title}
               onChange={(e) => setTitle(e.target.value)}
-              placeholder="e.g. Coffee & Deep Dive: Designing Resilient Rate Limiters"
+              placeholder={activeInteraction.titlePlaceholder}
               className="w-full px-3.5 py-2.5 rounded-xl border border-[#DED6C8] dark:border-[#3A332C] bg-white dark:bg-[#24201C] text-[#1F1D1A] dark:text-[#F5EFE6] placeholder:text-[#8C8275] text-sm focus:outline-none focus:ring-2 focus:ring-[#C85A3A]/30"
             />
           </div>
 
           <div>
             <label className="block text-xs font-semibold uppercase tracking-wider text-[#6D6458] dark:text-[#A59B8E] mb-1.5">
-              What will we explore? *
+              {activeInteraction.descriptionLabel} *
             </label>
             <textarea
               required
               rows={4}
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              placeholder="Describe what you're curious about, what you can bring to the table, and who might enjoy this conversation..."
+              placeholder={activeInteraction.descriptionPlaceholder}
               className="w-full px-3.5 py-2.5 rounded-xl border border-[#DED6C8] dark:border-[#3A332C] bg-white dark:bg-[#24201C] text-[#1F1D1A] dark:text-[#F5EFE6] placeholder:text-[#8C8275] text-sm focus:outline-none focus:ring-2 focus:ring-[#C85A3A]/30"
             />
           </div>
@@ -350,7 +402,10 @@ export default function AddPostPage() {
                   </p>
                 </div>
               </div>
-              <FormatBadge format={format} />
+              <div className="flex items-center gap-1.5 flex-wrap justify-end">
+                <InteractionBadge type={interactionType} />
+                <FormatBadge format={format} />
+              </div>
             </div>
 
             <h3 className="font-display text-xl font-semibold text-[#1F1D1A] dark:text-[#F5EFE6] mb-2">

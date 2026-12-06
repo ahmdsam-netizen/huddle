@@ -1,16 +1,13 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { Link, useParams } from "react-router-dom";
 import {
   MapPin,
-  CalendarCheck,
   Edit3,
   Save,
   X,
   Plus,
   Sparkles,
   BookOpen,
-  MessageCircle,
-  Clock,
   Briefcase,
   GraduationCap,
   Award,
@@ -18,17 +15,18 @@ import {
   Users,
   MessageSquareQuote,
   ArrowUpRight,
+  Languages,
 } from "lucide-react";
-import { apiFetch, formatDateTime, formatRelativeDate } from "../lib/api";
+import { apiFetch, formatRelativeDate } from "../lib/api";
 import { useAuth } from "../context/AuthContext";
 import Avatar from "../components/Avatar";
 import FormatBadge from "../components/FormatBadge";
+import InteractionBadge from "../components/InteractionBadge";
 import type {
   AchievementItem,
   AchievementKind,
   EducationItem,
   FeedbackItem,
-  KnowledgeDateSummary,
   ProfileHostedPost,
   ProfileParticipatedPost,
   ProfileStats,
@@ -69,6 +67,17 @@ const POST_STATUS_STYLES: Record<string, string> = {
   closed: "bg-[#EFE9DE] text-[#6D6458] dark:bg-[#26221E] dark:text-[#A59B8E]",
 };
 
+const SUGGESTED_LANGUAGES = [
+  "English",
+  "Hindi",
+  "Spanish",
+  "French",
+  "German",
+  "Mandarin",
+  "Japanese",
+  "Arabic",
+];
+
 interface ProfileFormState {
   name: string;
   headline: string;
@@ -77,6 +86,7 @@ interface ProfileFormState {
   avatar_color: string;
   can_share: string[];
   want_to_learn: string[];
+  preferred_languages: string[];
   work_experience: WorkItem[];
   education: EducationItem[];
   achievements: AchievementItem[];
@@ -85,7 +95,6 @@ interface ProfileFormState {
 export default function ProfilePage() {
   const { id } = useParams<{ id: string }>();
   const { user: currentUser, setUser: setCurrentUser } = useAuth();
-  const navigate = useNavigate();
 
   const targetId = id ? Number(id) : currentUser?.id;
   const isOwnProfile = !id || Number(id) === currentUser?.id;
@@ -118,7 +127,6 @@ export default function ProfilePage() {
   const [fbSubmitting, setFbSubmitting] = useState(false);
   const [fbError, setFbError] = useState("");
 
-  const [myDates, setMyDates] = useState<KnowledgeDateSummary[]>([]);
   const [loading, setLoading] = useState(true);
 
   const [editing, setEditing] = useState(false);
@@ -130,12 +138,14 @@ export default function ProfilePage() {
     avatar_color: "#C85A3A",
     can_share: [],
     want_to_learn: [],
+    preferred_languages: [],
     work_experience: [],
     education: [],
     achievements: [],
   });
   const [shareInput, setShareInput] = useState("");
   const [learnInput, setLearnInput] = useState("");
+  const [languageInput, setLanguageInput] = useState("");
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState("");
 
@@ -177,12 +187,11 @@ export default function ProfilePage() {
           avatar_color: data.user.avatar_color || "#C85A3A",
           can_share: data.user.can_share || [],
           want_to_learn: data.user.want_to_learn || [],
+          preferred_languages: data.user.preferred_languages || [],
           work_experience: data.user.work_experience || [],
           education: data.user.education || [],
           achievements: data.user.achievements || [],
         });
-        const datesRes = await apiFetch<{ dates: KnowledgeDateSummary[] }>("/users/me/dates");
-        setMyDates(datesRes.dates || []);
       }
     } finally {
       setLoading(false);
@@ -194,7 +203,7 @@ export default function ProfilePage() {
   }, [loadProfile]);
 
   const addTagTo = (
-    field: "can_share" | "want_to_learn",
+    field: "can_share" | "want_to_learn" | "preferred_languages",
     rawValue: string,
     resetFn: (val: string) => void
   ) => {
@@ -205,7 +214,10 @@ export default function ProfilePage() {
     resetFn("");
   };
 
-  const removeTagFrom = (field: "can_share" | "want_to_learn", tag: string) => {
+  const removeTagFrom = (
+    field: "can_share" | "want_to_learn" | "preferred_languages",
+    tag: string
+  ) => {
     setForm((prev) => ({
       ...prev,
       [field]: prev[field].filter((t) => t !== tag),
@@ -372,6 +384,7 @@ export default function ProfilePage() {
         avatar_color: data.user.avatar_color || "#C85A3A",
         can_share: data.user.can_share || [],
         want_to_learn: data.user.want_to_learn || [],
+        preferred_languages: data.user.preferred_languages || [],
         work_experience: data.user.work_experience || [],
         education: data.user.education || [],
         achievements: data.user.achievements || [],
@@ -609,7 +622,7 @@ export default function ProfilePage() {
                             >
                               <div className="space-y-2">
                                 <div className="flex items-center justify-between gap-2">
-                                  <div className="flex items-center gap-1.5">
+                                  <div className="flex items-center gap-1.5 flex-wrap">
                                     <span
                                       className={`px-2 py-0.5 rounded-full text-[10px] font-semibold uppercase tracking-wide ${
                                         POST_STATUS_STYLES[p.status] ||
@@ -618,6 +631,7 @@ export default function ProfilePage() {
                                     >
                                       {p.status}
                                     </span>
+                                    <InteractionBadge type={p.interaction_type} />
                                     <FormatBadge format={p.format} />
                                   </div>
                                   <span className="inline-flex items-center gap-1 text-[11px] text-[#7A7164] dark:text-[#A59B8E]">
@@ -692,7 +706,7 @@ export default function ProfilePage() {
                           >
                             <div className="space-y-2">
                               <div className="flex items-center justify-between gap-2">
-                                <div className="flex items-center gap-1.5">
+                                <div className="flex items-center gap-1.5 flex-wrap">
                                   <span
                                     className={`px-2 py-0.5 rounded-full text-[10px] font-semibold uppercase tracking-wide ${
                                       POST_STATUS_STYLES[p.status] ||
@@ -701,6 +715,7 @@ export default function ProfilePage() {
                                   >
                                     {p.status}
                                   </span>
+                                  <InteractionBadge type={p.interaction_type} />
                                   <FormatBadge format={p.format} />
                                 </div>
                                 {p.date_status && (
@@ -790,6 +805,29 @@ export default function ProfilePage() {
                   <p className="text-xs text-[#8C8275] dark:text-[#8F8578] italic">No curiosities listed yet.</p>
                 )}
               </div>
+            </div>
+
+            <div>
+              <h2 className="text-xs font-semibold uppercase tracking-wider text-[#7A7164] dark:text-[#A59B8E] mb-2.5 flex items-center gap-1.5">
+                <Languages className="w-3.5 h-3.5 text-[#C85A3A] dark:text-[#E89275]" />
+                Preferred Languages
+              </h2>
+              {(profile.preferred_languages || []).length > 0 ? (
+                <div className="flex flex-wrap gap-1.5">
+                  {(profile.preferred_languages || []).map((lang) => (
+                    <span
+                      key={lang}
+                      className="px-3 py-1 rounded-full bg-[#F5F1EA] dark:bg-[#26221E] border border-[#E4DDD0] dark:border-[#3A332C] text-xs font-medium text-[#5B5246] dark:text-[#D4CBC0]"
+                    >
+                      {lang}
+                    </span>
+                  ))}
+                </div>
+              ) : (
+                <p className="text-xs text-[#8C8275] dark:text-[#8F8578] italic">
+                  No preferred languages listed yet.
+                </p>
+              )}
             </div>
           </div>
         ) : (
@@ -958,6 +996,71 @@ export default function ProfilePage() {
                     </span>
                   ))}
                 </div>
+              </div>
+            </div>
+
+            {/* Preferred Languages */}
+            <div className="space-y-2.5">
+              <label className="block text-xs font-semibold uppercase tracking-wider text-[#6D6458] dark:text-[#A59B8E] flex items-center gap-1.5">
+                <Languages className="w-3.5 h-3.5 text-[#C85A3A] dark:text-[#E89275]" />
+                Preferred Languages
+              </label>
+              <div className="flex gap-2">
+                <input
+                  type="text"
+                  value={languageInput}
+                  onChange={(e) => setLanguageInput(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") {
+                      e.preventDefault();
+                      addTagTo("preferred_languages", languageInput, setLanguageInput);
+                    }
+                  }}
+                  placeholder="Add language (e.g. English, Hindi)..."
+                  className="flex-1 px-3 py-2 rounded-xl border border-[#DED6C8] dark:border-[#3A332C] bg-white dark:bg-[#24201C] text-[#1F1D1A] dark:text-[#F5EFE6] placeholder:text-[#8C8275] text-xs"
+                />
+                <button
+                  type="button"
+                  onClick={() =>
+                    addTagTo("preferred_languages", languageInput, setLanguageInput)
+                  }
+                  className="px-2.5 py-2 rounded-xl bg-[#F3EDE3] dark:bg-[#26221E] text-xs font-semibold"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                </button>
+              </div>
+              {form.preferred_languages.length > 0 && (
+                <div className="flex flex-wrap gap-1.5">
+                  {form.preferred_languages.map((lang) => (
+                    <span
+                      key={lang}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#1F1D1A] dark:bg-[#F5EFE6] text-white dark:text-[#181512] text-xs font-medium"
+                    >
+                      {lang}
+                      <button
+                        type="button"
+                        onClick={() => removeTagFrom("preferred_languages", lang)}
+                      >
+                        <X className="w-3 h-3" />
+                      </button>
+                    </span>
+                  ))}
+                </div>
+              )}
+              <div className="flex flex-wrap gap-1.5">
+                {SUGGESTED_LANGUAGES.filter(
+                  (sl) =>
+                    !form.preferred_languages.some((l) => l.toLowerCase() === sl.toLowerCase())
+                ).map((sl) => (
+                  <button
+                    key={sl}
+                    type="button"
+                    onClick={() => addTagTo("preferred_languages", sl, setLanguageInput)}
+                    className="px-2.5 py-1 rounded-full bg-[#FAF7F2] dark:bg-[#24201C] border border-[#E5DDD0] dark:border-[#312B25] hover:border-[#C85A3A] dark:hover:border-[#E89275] text-xs text-[#6D6458] dark:text-[#A59B8E] transition-colors"
+                  >
+                    + {sl}
+                  </button>
+                ))}
               </div>
             </div>
 
@@ -1341,90 +1444,6 @@ export default function ProfilePage() {
                   </div>
                 )}
               </div>
-            </div>
-          )}
-        </section>
-      )}
-
-      {isOwnProfile && (
-        <section className="bg-[#FFFDF9] dark:bg-[#1C1916] border border-[#E8E1D5] dark:border-[#312B25] rounded-2xl p-6 shadow-2xs space-y-4">
-          <div className="flex items-center justify-between">
-            <h2 className="font-display text-xl font-semibold flex items-center gap-2">
-              <CalendarCheck className="w-5 h-5 text-[#2F5D50] dark:text-[#7EC4B0]" />
-              Your Knowledge Dates
-            </h2>
-            <Link to="/messages" className="text-xs font-semibold text-[#C85A3A] dark:text-[#E89275] hover:underline">
-              Open Group Messages →
-            </Link>
-          </div>
-
-          {myDates.length === 0 ? (
-            <p className="text-sm text-[#7A7164] dark:text-[#A59B8E]">
-              No Knowledge Dates scheduled yet. Once your Huddle group chats, use “Plan Date” to lock one in!
-            </p>
-          ) : (
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-              {myDates.map((kd) => {
-                const others = (kd.members || []).filter((m) => m.id !== currentUser?.id);
-                return (
-                  <div
-                    key={kd.id}
-                    className="p-4 rounded-xl border border-[#EAE2D6] dark:border-[#312B25] bg-[#FAF7F2] dark:bg-[#24201C] flex flex-col justify-between gap-3"
-                  >
-                    <div className="space-y-2">
-                      <div className="flex items-center justify-between gap-2">
-                        <span
-                          className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold capitalize ${
-                            kd.status === "confirmed"
-                              ? "bg-[#EBF3F1] text-[#2F5D50] dark:bg-[#1B2E29] dark:text-[#82C9B4]"
-                              : "bg-[#FEF6E6] text-[#9A6715] dark:bg-[#332714] dark:text-[#F0C06D]"
-                          }`}
-                        >
-                          {kd.status}
-                        </span>
-                        <span className="text-xs font-medium text-[#6D6458] dark:text-[#A59B8E] flex items-center gap-1">
-                          <Clock className="w-3.5 h-3.5" />
-                          {formatDateTime(kd.scheduled_at)}
-                        </span>
-                      </div>
-                      <h3 className="font-display text-base font-semibold text-[#1F1D1A] dark:text-[#F5EFE6]">
-                        {kd.post_title}
-                      </h3>
-                      <div className="flex items-center gap-2 text-xs text-[#574F45] dark:text-[#C7BEB0]">
-                        <div className="flex -space-x-1.5">
-                          {others.slice(0, 3).map((m) => (
-                            <Avatar
-                              key={m.id}
-                              name={m.name}
-                              color={m.avatar_color}
-                              size="xs"
-                              className="ring-2 ring-[#FAF7F2] dark:ring-[#24201C]"
-                            />
-                          ))}
-                        </div>
-                        <span className="truncate">
-                          with {others.map((m) => m.name.split(" ")[0]).join(", ") || "group"}
-                        </span>
-                      </div>
-                      {kd.place_or_link && (
-                        <p className="text-xs text-[#6D6458] dark:text-[#A59B8E] flex items-center gap-1.5">
-                          <MapPin className="w-3.5 h-3.5" />
-                          {kd.place_or_link}
-                        </p>
-                      )}
-                    </div>
-
-                    <button
-                      type="button"
-                      onClick={() => navigate(`/messages?conversationId=${kd.conversation_id}`)}
-                      className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg bg-white dark:bg-[#1C1916] border border-[#DED6C8] dark:border-[#3A332C] hover:border-[#1F1D1A] dark:hover:border-[#F5EFE6] text-xs font-semibold text-[#1F1D1A] dark:text-[#F5EFE6]"
-                    >
-                      <MessageCircle className="w-3.5 h-3.5" />
-                      View Group Chat
-                    </button>
-                  </div>
-                );
-              })}
             </div>
           )}
         </section>

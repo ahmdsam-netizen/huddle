@@ -79,6 +79,7 @@ router.put("/me", requireAuth, async (req: Request, res: Response) => {
       location,
       can_share,
       want_to_learn,
+      preferred_languages,
       work_experience,
       education,
       achievements,
@@ -90,6 +91,7 @@ router.put("/me", requireAuth, async (req: Request, res: Response) => {
       location?: string;
       can_share?: unknown;
       want_to_learn?: unknown;
+      preferred_languages?: unknown;
       work_experience?: unknown;
       education?: unknown;
       achievements?: unknown;
@@ -122,6 +124,7 @@ router.put("/me", requireAuth, async (req: Request, res: Response) => {
 
     const currentShare = safeJsonParse<string[]>(current.can_share, []);
     const currentLearn = safeJsonParse<string[]>(current.want_to_learn, []);
+    const currentLanguages = safeJsonParse<string[]>(current.preferred_languages, []);
     const currentWork = safeJsonParse<WorkItem[]>(current.work_experience, []);
     const currentEdu = safeJsonParse<EducationItem[]>(current.education, []);
     const currentAch = safeJsonParse<AchievementItem[]>(current.achievements, []);
@@ -174,10 +177,11 @@ router.put("/me", requireAuth, async (req: Request, res: Response) => {
            avatar_color = $5,
            can_share = $6::jsonb,
            want_to_learn = $7::jsonb,
-           work_experience = $8::jsonb,
-           education = $9::jsonb,
-           achievements = $10::jsonb
-       WHERE id = $11
+           preferred_languages = $8::jsonb,
+           work_experience = $9::jsonb,
+           education = $10::jsonb,
+           achievements = $11::jsonb
+       WHERE id = $12
        RETURNING *`,
       [
         updatedName,
@@ -187,6 +191,7 @@ router.put("/me", requireAuth, async (req: Request, res: Response) => {
         updatedColor,
         JSON.stringify(cleanTags(can_share, currentShare)),
         JSON.stringify(cleanTags(want_to_learn, currentLearn)),
+        JSON.stringify(cleanTags(preferred_languages, currentLanguages)),
         JSON.stringify(nextWork),
         JSON.stringify(nextEdu),
         JSON.stringify(nextAch),

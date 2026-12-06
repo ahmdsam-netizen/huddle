@@ -1,7 +1,7 @@
 import express, { type Request, type Response } from "express";
 import { query, safeJsonParse } from "../db.js";
 import { optionalAuth } from "../middleware/auth.js";
-import { rankFeedPosts, type FeedPostCandidate } from "../ranking.js";
+import { rankFeedPosts, type FeedPostCandidate, type InterestSignals } from "../ranking.js";
 
 const router = express.Router();
 
@@ -41,6 +41,15 @@ router.get("/", optionalAuth, async (req: Request, res: Response) => {
       number,
       { id: number; status: string; note: string; conversation_id: number | null }
     >();
+    const myInterestMap = new Map<number, "interesting" | "not_interesting">();
+    const interestSignals: InterestSignals = {
+      likedTags: new Map(),
+      dislikedTags: new Map(),
+      likedInteractions: new Map(),
+      dislikedInteractions: new Map(),
+      likedAuthors: new Set(),
+      dislikedAuthors: new Set(),
+    };
 
     if (req.viewer) {
       const { rows: myReqs } = await query(
@@ -59,6 +68,53 @@ router.get("/", optionalAuth, async (req: Request, res: Response) => {
             r.status === "approved" && r.conversation_id ? Number(r.conversation_id) : null,
         });
       }
+
+      try {
+        const { rows: interestRows } = await query(
+          `SELECT hi.post_id, hi.preference, p.tags, p.interaction_type, p.author_id
+           FROM huddle_interests hi
+           JOIN posts p ON p.id = hi.post_id
+           WHERE hi.user_id = $1`,
+          [req.viewer.id]
+        );
+        for (const ir of interestRows) {
+          const postId = Number(ir.post_id);
+          const pref = String(ir.preference);
+          if (pref !== "interesting" && pref !== "not_interesting") continue;
+          myInterestMap.set(postId, pref);
+
+          const tags = safeJsonParse<string[]>(ir.tags, []);
+          const iType = String(ir.interaction_type || "learn").toLowerCase();
+          const authorId = Number(ir.author_id);
+
+          if (pref === "interesting") {
+            tags.forEach((t) => {
+              const norm = t.toLowerCase();
+              interestSignals.likedTags.set(norm, (interestSignals.likedTags.get(norm) || 0) + 1);
+            });
+            interestSignals.likedInteractions.set(
+              iType,
+              (interestSignals.likedInteractions.get(iType) || 0) + 1
+            );
+            interestSignals.likedAuthors.add(authorId);
+          } else {
+            tags.forEach((t) => {
+              const norm = t.toLowerCase();
+              interestSignals.dislikedTags.set(
+                norm,
+                (interestSignals.dislikedTags.get(norm) || 0) + 1
+              );
+            });
+            interestSignals.dislikedInteractions.set(
+              iType,
+              (interestSignals.dislikedInteractions.get(iType) || 0) + 1
+            );
+            interestSignals.dislikedAuthors.add(authorId);
+          }
+        }
+      } catch {
+        // huddle_interests table may still be initializing on first boot
+      }
     }
 
     const candidates: FeedPostCandidate[] = rows.map((row) => ({
@@ -68,6 +124,7 @@ router.get("/", optionalAuth, async (req: Request, res: Response) => {
       description: String(row.description),
       tags: safeJsonParse<string[]>(row.tags, []),
       format: String(row.format),
+      interaction_type: String(row.interaction_type || "learn"),
       location_or_link: String(row.location_or_link || ""),
       availability: String(row.availability || ""),
       max_members: Number(row.max_members || 6),
@@ -84,10 +141,11 @@ router.get("/", optionalAuth, async (req: Request, res: Response) => {
       request_count: Number(row.request_count),
       approved_count: Number(row.approved_count),
       pending_count: Number(row.pending_count),
+      my_interest: myInterestMap.get(Number(row.id)) || null,
       my_request: myReqMap.get(Number(row.id)) || null,
     }));
 
-    const posts = rankFeedPosts(candidates, req.viewer, sortParam);
+    const posts = rankFeedPosts(candidates, req.viewer, sortParam, interestSignals);
 
     res.json({
       posts,
