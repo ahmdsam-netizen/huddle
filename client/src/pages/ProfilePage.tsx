@@ -64,9 +64,9 @@ const FEEDBACK_TAGS = [
 ];
 
 const POST_STATUS_STYLES: Record<string, string> = {
-  open: "bg-[#EBF3F1] text-[#2F5D50]",
-  matched: "bg-[#FEF6E6] text-[#9A6715]",
-  closed: "bg-[#EFE9DE] text-[#6D6458]",
+  open: "bg-[#EBF3F1] text-[#2F5D50] dark:bg-[#1B2E29] dark:text-[#82C9B4]",
+  matched: "bg-[#FEF6E6] text-[#9A6715] dark:bg-[#332714] dark:text-[#F0C06D]",
+  closed: "bg-[#EFE9DE] text-[#6D6458] dark:bg-[#26221E] dark:text-[#A59B8E]",
 };
 
 interface ProfileFormState {
@@ -386,12 +386,12 @@ export default function ProfilePage() {
   };
 
   if (loading) {
-    return <div className="h-64 rounded-2xl bg-[#F2ECE2] animate-pulse" />;
+    return <div className="h-64 rounded-2xl bg-[#F2ECE2] dark:bg-[#2B2621] animate-pulse" />;
   }
 
   if (!profile) {
     return (
-      <div className="bg-[#FFFDF9] border border-[#E8E1D5] rounded-2xl p-10 text-center">
+      <div className="bg-[#FFFDF9] dark:bg-[#1C1916] border border-[#E8E1D5] dark:border-[#312B25] rounded-2xl p-10 text-center">
         <p className="font-display text-xl font-semibold">Profile not found</p>
       </div>
     );
@@ -412,7 +412,7 @@ export default function ProfilePage() {
   return (
     <div className="space-y-6">
       {message && (
-        <div className="flex items-center justify-between px-4 py-3 rounded-xl bg-[#EBF3F1] border border-[#CFE3DD] text-[#2F5D50] text-sm">
+        <div className="flex items-center justify-between px-4 py-3 rounded-xl bg-[#EBF3F1] dark:bg-[#1B2E29] border border-[#CFE3DD] dark:border-[#2C4A42] text-[#2F5D50] dark:text-[#82C9B4] text-sm">
           <span>{message}</span>
           <button onClick={() => setMessage("")}>
             <X className="w-4 h-4" />
@@ -420,21 +420,21 @@ export default function ProfilePage() {
         </div>
       )}
 
-      <section className="bg-[#FFFDF9] border border-[#E8E1D5] rounded-2xl p-6 sm:p-8 shadow-2xs">
+      <section className="bg-[#FFFDF9] dark:bg-[#1C1916] border border-[#E8E1D5] dark:border-[#312B25] rounded-2xl p-6 sm:p-8 shadow-2xs">
         {!editing ? (
           <div className="space-y-6">
             <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
               <div className="flex items-start gap-4">
                 <Avatar name={profile.name} color={profile.avatar_color} size="xl" />
                 <div>
-                  <h1 className="font-display text-2xl sm:text-3xl font-semibold text-[#1F1D1A]">
+                  <h1 className="font-display text-2xl sm:text-3xl font-semibold text-[#1F1D1A] dark:text-[#F5EFE6]">
                     {profile.name}
                   </h1>
-                  <p className="text-sm sm:text-base text-[#574F45] font-medium mt-0.5">
+                  <p className="text-sm sm:text-base text-[#574F45] dark:text-[#C7BEB0] font-medium mt-0.5">
                     {profile.headline || "Curious Huddle Member"}
                   </p>
                   {profile.location && (
-                    <p className="inline-flex items-center gap-1.5 text-xs text-[#7A7164] mt-1.5">
+                    <p className="inline-flex items-center gap-1.5 text-xs text-[#7A7164] dark:text-[#A59B8E] mt-1.5">
                       <MapPin className="w-3.5 h-3.5" />
                       {profile.location}
                     </p>
@@ -446,7 +446,7 @@ export default function ProfilePage() {
                 <button
                   type="button"
                   onClick={() => setEditing(true)}
-                  className="inline-flex items-center gap-2 px-4 py-2 rounded-xl border border-[#DED6C8] hover:bg-[#FAF7F2] text-xs font-semibold text-[#1F1D1A] self-start"
+                  className="inline-flex items-center gap-2 px-4 py-2 rounded-xl border border-[#DED6C8] dark:border-[#3A332C] hover:bg-[#FAF7F2] dark:hover:bg-[#26221E] text-xs font-semibold text-[#1F1D1A] dark:text-[#F5EFE6] self-start"
                 >
                   <Edit3 className="w-3.5 h-3.5" />
                   Edit Profile
@@ -455,18 +455,18 @@ export default function ProfilePage() {
             </div>
 
             {profile.bio && (
-              <p className="text-sm sm:text-[15px] text-[#3E3831] leading-relaxed max-w-2xl">
+              <p className="text-sm sm:text-[15px] text-[#3E3831] dark:text-[#D4CBC0] leading-relaxed max-w-2xl">
                 {profile.bio}
               </p>
             )}
 
-            <div className="space-y-4 py-4 border-y border-[#EFE9DE]">
+            <div className="space-y-4 py-4 border-y border-[#EFE9DE] dark:border-[#2C2722]">
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <div className="px-4 py-3 rounded-xl bg-[#FAF7F2] border border-[#EAE2D6]">
-                  <p className="text-2xl font-bold font-display text-[#1F1D1A]">
+                <div className="px-4 py-3 rounded-xl bg-[#FAF7F2] dark:bg-[#24201C] border border-[#EAE2D6] dark:border-[#312B25]">
+                  <p className="text-2xl font-bold font-display text-[#1F1D1A] dark:text-[#F5EFE6]">
                     {stats.confirmed_dates}
                   </p>
-                  <p className="text-xs text-[#6D6458] mt-0.5">Knowledge Dates Agreed</p>
+                  <p className="text-xs text-[#6D6458] dark:text-[#A59B8E] mt-0.5">Knowledge Dates Agreed</p>
                 </div>
 
                 <button
@@ -474,16 +474,16 @@ export default function ProfilePage() {
                   onClick={() => toggleHuddleTab("hosted")}
                   className={`group text-left px-4 py-3 rounded-xl border transition-all cursor-pointer ${
                     huddlePanelOpen && huddleTab === "hosted"
-                      ? "bg-[#1F1D1A] border-[#1F1D1A] text-[#FAF7F2] shadow-xs"
-                      : "bg-[#FAF7F2] border-[#EAE2D6] hover:border-[#1F1D1A]/35"
+                      ? "bg-[#1F1D1A] border-[#1F1D1A] text-[#FAF7F2] dark:bg-[#F5EFE6] dark:border-[#F5EFE6] dark:text-[#181512] shadow-xs"
+                      : "bg-[#FAF7F2] dark:bg-[#24201C] border-[#EAE2D6] dark:border-[#312B25] hover:border-[#1F1D1A]/35 dark:hover:border-[#F5EFE6]/35"
                   }`}
                 >
                   <div className="flex items-center justify-between">
                     <p
                       className={`text-2xl font-bold font-display ${
                         huddlePanelOpen && huddleTab === "hosted"
-                          ? "text-[#FAF7F2]"
-                          : "text-[#1F1D1A]"
+                          ? "text-[#FAF7F2] dark:text-[#181512]"
+                          : "text-[#1F1D1A] dark:text-[#F5EFE6]"
                       }`}
                     >
                       {stats.total_posts}
@@ -491,16 +491,16 @@ export default function ProfilePage() {
                     <span
                       className={`w-2 h-2 rounded-full transition-colors ${
                         huddlePanelOpen && huddleTab === "hosted"
-                          ? "bg-[#E07A5F]"
-                          : "bg-[#D9D0C3] group-hover:bg-[#C85A3A]"
+                          ? "bg-[#E07A5F] dark:bg-[#C85A3A]"
+                          : "bg-[#D9D0C3] dark:bg-[#4C4339] group-hover:bg-[#C85A3A]"
                       }`}
                     />
                   </div>
                   <p
                     className={`text-xs mt-0.5 ${
                       huddlePanelOpen && huddleTab === "hosted"
-                        ? "text-[#D7CEC0]"
-                        : "text-[#6D6458]"
+                        ? "text-[#D7CEC0] dark:text-[#574F45]"
+                        : "text-[#6D6458] dark:text-[#A59B8E]"
                     }`}
                   >
                     Huddles Hosted
@@ -512,16 +512,16 @@ export default function ProfilePage() {
                   onClick={() => toggleHuddleTab("participated")}
                   className={`group text-left px-4 py-3 rounded-xl border transition-all cursor-pointer ${
                     huddlePanelOpen && huddleTab === "participated"
-                      ? "bg-[#1F1D1A] border-[#1F1D1A] text-[#FAF7F2] shadow-xs"
-                      : "bg-[#FAF7F2] border-[#EAE2D6] hover:border-[#1F1D1A]/35"
+                      ? "bg-[#1F1D1A] border-[#1F1D1A] text-[#FAF7F2] dark:bg-[#F5EFE6] dark:border-[#F5EFE6] dark:text-[#181512] shadow-xs"
+                      : "bg-[#FAF7F2] dark:bg-[#24201C] border-[#EAE2D6] dark:border-[#312B25] hover:border-[#1F1D1A]/35 dark:hover:border-[#F5EFE6]/35"
                   }`}
                 >
                   <div className="flex items-center justify-between">
                     <p
                       className={`text-2xl font-bold font-display ${
                         huddlePanelOpen && huddleTab === "participated"
-                          ? "text-[#FAF7F2]"
-                          : "text-[#1F1D1A]"
+                          ? "text-[#FAF7F2] dark:text-[#181512]"
+                          : "text-[#1F1D1A] dark:text-[#F5EFE6]"
                       }`}
                     >
                       {stats.participated_count}
@@ -529,16 +529,16 @@ export default function ProfilePage() {
                     <span
                       className={`w-2 h-2 rounded-full transition-colors ${
                         huddlePanelOpen && huddleTab === "participated"
-                          ? "bg-[#6FB59F]"
-                          : "bg-[#D9D0C3] group-hover:bg-[#2F5D50]"
+                          ? "bg-[#6FB59F] dark:bg-[#2F5D50]"
+                          : "bg-[#D9D0C3] dark:bg-[#4C4339] group-hover:bg-[#2F5D50]"
                       }`}
                     />
                   </div>
                   <p
                     className={`text-xs mt-0.5 ${
                       huddlePanelOpen && huddleTab === "participated"
-                        ? "text-[#D7CEC0]"
-                        : "text-[#6D6458]"
+                        ? "text-[#D7CEC0] dark:text-[#574F45]"
+                        : "text-[#6D6458] dark:text-[#A59B8E]"
                     }`}
                   >
                     Huddles Participated
@@ -547,16 +547,16 @@ export default function ProfilePage() {
               </div>
 
               {huddlePanelOpen && (
-                <div className="rounded-2xl border border-[#E5DDD0] bg-[#FAF7F2]/80 p-4 sm:p-5 space-y-4">
+                <div className="rounded-2xl border border-[#E5DDD0] dark:border-[#312B25] bg-[#FAF7F2]/80 dark:bg-[#181512]/80 p-4 sm:p-5 space-y-4">
                   <div className="flex items-center justify-between gap-3">
-                    <div className="inline-flex p-1 rounded-xl bg-[#EFE9DE]">
+                    <div className="inline-flex p-1 rounded-xl bg-[#EFE9DE] dark:bg-[#26221E]">
                       <button
                         type="button"
                         onClick={() => setHuddleTab("hosted")}
                         className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all ${
                           huddleTab === "hosted"
-                            ? "bg-white text-[#1F1D1A] shadow-2xs"
-                            : "text-[#6D6458] hover:text-[#1F1D1A]"
+                            ? "bg-white dark:bg-[#1C1916] text-[#1F1D1A] dark:text-[#F5EFE6] shadow-2xs"
+                            : "text-[#6D6458] dark:text-[#A59B8E] hover:text-[#1F1D1A] dark:hover:text-[#F5EFE6]"
                         }`}
                       >
                         Hosted · {hostedPosts.length}
@@ -566,8 +566,8 @@ export default function ProfilePage() {
                         onClick={() => setHuddleTab("participated")}
                         className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all ${
                           huddleTab === "participated"
-                            ? "bg-white text-[#1F1D1A] shadow-2xs"
-                            : "text-[#6D6458] hover:text-[#1F1D1A]"
+                            ? "bg-white dark:bg-[#1C1916] text-[#1F1D1A] dark:text-[#F5EFE6] shadow-2xs"
+                            : "text-[#6D6458] dark:text-[#A59B8E] hover:text-[#1F1D1A] dark:hover:text-[#F5EFE6]"
                         }`}
                       >
                         Participated · {participatedPosts.length}
@@ -578,7 +578,7 @@ export default function ProfilePage() {
                       type="button"
                       onClick={() => setHuddlePanelOpen(false)}
                       aria-label="Close huddles list"
-                      className="p-1.5 rounded-lg text-[#7A7164] hover:text-[#1F1D1A] hover:bg-[#EFE9DE] transition-colors"
+                      className="p-1.5 rounded-lg text-[#7A7164] dark:text-[#A59B8E] hover:text-[#1F1D1A] dark:hover:text-[#F5EFE6] hover:bg-[#EFE9DE] dark:hover:bg-[#26221E] transition-colors"
                     >
                       <X className="w-4 h-4" />
                     </button>
@@ -586,7 +586,7 @@ export default function ProfilePage() {
 
                   {huddleTab === "hosted" ? (
                     hostedPosts.length === 0 ? (
-                      <p className="text-sm text-[#7A7164] py-2">
+                      <p className="text-sm text-[#7A7164] dark:text-[#A59B8E] py-2">
                         {profile.name.split(" ")[0]} hasn&apos;t hosted any Huddles yet.
                       </p>
                     ) : (
@@ -605,7 +605,7 @@ export default function ProfilePage() {
                                   status: p.status,
                                 })
                               }
-                              className="group p-4 rounded-xl border border-[#E6DED0] bg-white hover:border-[#1F1D1A]/30 hover:shadow-xs transition-all cursor-pointer flex flex-col justify-between gap-3"
+                              className="group p-4 rounded-xl border border-[#E6DED0] dark:border-[#312B25] bg-white dark:bg-[#24201C] hover:border-[#1F1D1A]/30 dark:hover:border-[#E89275]/45 hover:shadow-xs transition-all cursor-pointer flex flex-col justify-between gap-3"
                             >
                               <div className="space-y-2">
                                 <div className="flex items-center justify-between gap-2">
@@ -613,30 +613,30 @@ export default function ProfilePage() {
                                     <span
                                       className={`px-2 py-0.5 rounded-full text-[10px] font-semibold uppercase tracking-wide ${
                                         POST_STATUS_STYLES[p.status] ||
-                                        "bg-[#EFE9DE] text-[#6D6458]"
+                                        "bg-[#EFE9DE] text-[#6D6458] dark:bg-[#26221E] dark:text-[#A59B8E]"
                                       }`}
                                     >
                                       {p.status}
                                     </span>
                                     <FormatBadge format={p.format} />
                                   </div>
-                                  <span className="inline-flex items-center gap-1 text-[11px] text-[#7A7164]">
+                                  <span className="inline-flex items-center gap-1 text-[11px] text-[#7A7164] dark:text-[#A59B8E]">
                                     <Users className="w-3 h-3" />
                                     {p.participant_count}
                                   </span>
                                 </div>
 
-                                <h3 className="font-display text-base font-semibold text-[#1F1D1A] leading-snug group-hover:text-[#C85A3A] transition-colors">
+                                <h3 className="font-display text-base font-semibold text-[#1F1D1A] dark:text-[#F5EFE6] leading-snug group-hover:text-[#C85A3A] dark:group-hover:text-[#E89275] transition-colors">
                                   {p.title}
                                 </h3>
-                                <p className="text-xs text-[#6D6458] line-clamp-2 leading-relaxed">
+                                <p className="text-xs text-[#6D6458] dark:text-[#A59B8E] line-clamp-2 leading-relaxed">
                                   {p.description}
                                 </p>
                               </div>
 
-                              <div className="flex items-center justify-between gap-2 pt-2 border-t border-[#F3EDE3]">
-                                <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-[#6D6458] group-hover:text-[#1F1D1A] transition-colors">
-                                  <MessageSquareQuote className="w-3.5 h-3.5 text-[#C85A3A]" />
+                              <div className="flex items-center justify-between gap-2 pt-2 border-t border-[#F3EDE3] dark:border-[#312B25]">
+                                <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-[#6D6458] dark:text-[#A59B8E] group-hover:text-[#1F1D1A] dark:group-hover:text-[#F5EFE6] transition-colors">
+                                  <MessageSquareQuote className="w-3.5 h-3.5 text-[#C85A3A] dark:text-[#E89275]" />
                                   {fbCount > 0
                                     ? `${fbCount} feedback ${fbCount === 1 ? "note" : "notes"}`
                                     : "Feedback"}
@@ -646,7 +646,7 @@ export default function ProfilePage() {
                                   <Link
                                     to="/my-huddles"
                                     onClick={(e) => e.stopPropagation()}
-                                    className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#1F1D1A] hover:text-[#C85A3A]"
+                                    className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#1F1D1A] dark:text-[#F5EFE6] hover:text-[#C85A3A] dark:hover:text-[#E89275]"
                                   >
                                     Manage
                                     <ArrowUpRight className="w-3 h-3" />
@@ -655,7 +655,7 @@ export default function ProfilePage() {
                                   <Link
                                     to="/feed"
                                     onClick={(e) => e.stopPropagation()}
-                                    className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#1F1D1A] hover:text-[#C85A3A]"
+                                    className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#1F1D1A] dark:text-[#F5EFE6] hover:text-[#C85A3A] dark:hover:text-[#E89275]"
                                   >
                                     In Feed
                                     <ArrowUpRight className="w-3 h-3" />
@@ -668,7 +668,7 @@ export default function ProfilePage() {
                       </div>
                     )
                   ) : participatedPosts.length === 0 ? (
-                    <p className="text-sm text-[#7A7164] py-2">
+                    <p className="text-sm text-[#7A7164] dark:text-[#A59B8E] py-2">
                       {profile.name.split(" ")[0]} hasn&apos;t joined any Huddles as a participant yet.
                     </p>
                   ) : (
@@ -688,7 +688,7 @@ export default function ProfilePage() {
                                 hostName: p.host.name,
                               })
                             }
-                            className="group p-4 rounded-xl border border-[#E6DED0] bg-white hover:border-[#2F5D50]/45 hover:shadow-xs transition-all cursor-pointer flex flex-col justify-between gap-3"
+                            className="group p-4 rounded-xl border border-[#E6DED0] dark:border-[#312B25] bg-white dark:bg-[#24201C] hover:border-[#2F5D50]/45 dark:hover:border-[#7EC4B0]/45 hover:shadow-xs transition-all cursor-pointer flex flex-col justify-between gap-3"
                           >
                             <div className="space-y-2">
                               <div className="flex items-center justify-between gap-2">
@@ -696,7 +696,7 @@ export default function ProfilePage() {
                                   <span
                                     className={`px-2 py-0.5 rounded-full text-[10px] font-semibold uppercase tracking-wide ${
                                       POST_STATUS_STYLES[p.status] ||
-                                      "bg-[#EFE9DE] text-[#6D6458]"
+                                      "bg-[#EFE9DE] text-[#6D6458] dark:bg-[#26221E] dark:text-[#A59B8E]"
                                     }`}
                                   >
                                     {p.status}
@@ -704,21 +704,21 @@ export default function ProfilePage() {
                                   <FormatBadge format={p.format} />
                                 </div>
                                 {p.date_status && (
-                                  <span className="text-[11px] font-medium text-[#2F5D50] capitalize">
+                                  <span className="text-[11px] font-medium text-[#2F5D50] dark:text-[#7EC4B0] capitalize">
                                     Date {p.date_status}
                                   </span>
                                 )}
                               </div>
 
-                              <h3 className="font-display text-base font-semibold text-[#1F1D1A] leading-snug group-hover:text-[#2F5D50] transition-colors">
+                              <h3 className="font-display text-base font-semibold text-[#1F1D1A] dark:text-[#F5EFE6] leading-snug group-hover:text-[#2F5D50] dark:group-hover:text-[#7EC4B0] transition-colors">
                                 {p.title}
                               </h3>
-                              <p className="text-xs text-[#6D6458] line-clamp-2 leading-relaxed">
+                              <p className="text-xs text-[#6D6458] dark:text-[#A59B8E] line-clamp-2 leading-relaxed">
                                 {p.description}
                               </p>
                             </div>
 
-                            <div className="flex items-center justify-between gap-2 pt-2 border-t border-[#F3EDE3]">
+                            <div className="flex items-center justify-between gap-2 pt-2 border-t border-[#F3EDE3] dark:border-[#312B25]">
                               <div className="flex items-center gap-2 min-w-0">
                                 <Avatar
                                   name={p.host.name}
@@ -728,13 +728,13 @@ export default function ProfilePage() {
                                 <Link
                                   to={`/profile/${p.host.id}`}
                                   onClick={(e) => e.stopPropagation()}
-                                  className="text-[11px] text-[#574F45] hover:text-[#1F1D1A] truncate"
+                                  className="text-[11px] text-[#574F45] dark:text-[#C7BEB0] hover:text-[#1F1D1A] dark:hover:text-[#F5EFE6] truncate"
                                 >
                                   by <span className="font-semibold">{p.host.name}</span>
                                 </Link>
                               </div>
 
-                              <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#2F5D50] shrink-0">
+                              <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#2F5D50] dark:text-[#7EC4B0] shrink-0">
                                 <MessageSquareQuote className="w-3.5 h-3.5" />
                                 {fbCount > 0 ? `${fbCount} note${fbCount === 1 ? "" : "s"}` : "Feedback"}
                               </span>
@@ -750,8 +750,8 @@ export default function ProfilePage() {
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
               <div>
-                <h2 className="text-xs font-semibold uppercase tracking-wider text-[#7A7164] mb-2.5 flex items-center gap-1.5">
-                  <Sparkles className="w-3.5 h-3.5 text-[#C85A3A]" />
+                <h2 className="text-xs font-semibold uppercase tracking-wider text-[#7A7164] dark:text-[#A59B8E] mb-2.5 flex items-center gap-1.5">
+                  <Sparkles className="w-3.5 h-3.5 text-[#C85A3A] dark:text-[#E89275]" />
                   Happy to Share
                 </h2>
                 {profile.can_share?.length > 0 ? (
@@ -759,20 +759,20 @@ export default function ProfilePage() {
                     {profile.can_share.map((t) => (
                       <span
                         key={t}
-                        className="px-3 py-1 rounded-full bg-[#FDF1EC] border border-[#F6D6C9] text-xs font-medium text-[#B34B2D]"
+                        className="px-3 py-1 rounded-full bg-[#FDF1EC] dark:bg-[#3A231C] border border-[#F6D6C9] dark:border-[#5C3529] text-xs font-medium text-[#B34B2D] dark:text-[#F2A88F]"
                       >
                         {t}
                       </span>
                     ))}
                   </div>
                 ) : (
-                  <p className="text-xs text-[#8C8275] italic">No topics listed yet.</p>
+                  <p className="text-xs text-[#8C8275] dark:text-[#8F8578] italic">No topics listed yet.</p>
                 )}
               </div>
 
               <div>
-                <h2 className="text-xs font-semibold uppercase tracking-wider text-[#7A7164] mb-2.5 flex items-center gap-1.5">
-                  <BookOpen className="w-3.5 h-3.5 text-[#2F5D50]" />
+                <h2 className="text-xs font-semibold uppercase tracking-wider text-[#7A7164] dark:text-[#A59B8E] mb-2.5 flex items-center gap-1.5">
+                  <BookOpen className="w-3.5 h-3.5 text-[#2F5D50] dark:text-[#7EC4B0]" />
                   Curious to Learn
                 </h2>
                 {profile.want_to_learn?.length > 0 ? (
@@ -780,14 +780,14 @@ export default function ProfilePage() {
                     {profile.want_to_learn.map((t) => (
                       <span
                         key={t}
-                        className="px-3 py-1 rounded-full bg-[#EBF3F1] border border-[#CFE3DD] text-xs font-medium text-[#2F5D50]"
+                        className="px-3 py-1 rounded-full bg-[#EBF3F1] dark:bg-[#1B2E29] border border-[#CFE3DD] dark:border-[#2C4A42] text-xs font-medium text-[#2F5D50] dark:text-[#82C9B4]"
                       >
                         {t}
                       </span>
                     ))}
                   </div>
                 ) : (
-                  <p className="text-xs text-[#8C8275] italic">No curiosities listed yet.</p>
+                  <p className="text-xs text-[#8C8275] dark:text-[#8F8578] italic">No curiosities listed yet.</p>
                 )}
               </div>
             </div>
@@ -799,14 +799,14 @@ export default function ProfilePage() {
               <button
                 type="button"
                 onClick={() => setEditing(false)}
-                className="text-xs font-semibold text-[#7A7164] hover:text-[#1F1D1A]"
+                className="text-xs font-semibold text-[#7A7164] dark:text-[#A59B8E] hover:text-[#1F1D1A] dark:hover:text-[#F5EFE6]"
               >
                 Cancel
               </button>
             </div>
 
             <div>
-              <label className="block text-xs font-semibold uppercase tracking-wider text-[#6D6458] mb-2">
+              <label className="block text-xs font-semibold uppercase tracking-wider text-[#6D6458] dark:text-[#A59B8E] mb-2">
                 Avatar Color
               </label>
               <div className="flex items-center gap-2.5">
@@ -816,7 +816,7 @@ export default function ProfilePage() {
                     type="button"
                     onClick={() => setForm((p) => ({ ...p, avatar_color: c }))}
                     className={`w-8 h-8 rounded-full transition-transform ${
-                      form.avatar_color === c ? "ring-2 ring-offset-2 ring-[#1F1D1A] scale-110" : ""
+                      form.avatar_color === c ? "ring-2 ring-offset-2 ring-[#1F1D1A] dark:ring-[#F5EFE6] dark:ring-offset-[#1C1916] scale-110" : ""
                     }`}
                     style={{ backgroundColor: c }}
                   />
@@ -826,7 +826,7 @@ export default function ProfilePage() {
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <label className="block text-xs font-semibold uppercase tracking-wider text-[#6D6458] mb-1.5">
+                <label className="block text-xs font-semibold uppercase tracking-wider text-[#6D6458] dark:text-[#A59B8E] mb-1.5">
                   Name
                 </label>
                 <input
@@ -834,24 +834,24 @@ export default function ProfilePage() {
                   required
                   value={form.name}
                   onChange={(e) => setForm((p) => ({ ...p, name: e.target.value }))}
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-[#DED6C8] bg-white text-sm"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-[#DED6C8] dark:border-[#3A332C] bg-white dark:bg-[#24201C] text-[#1F1D1A] dark:text-[#F5EFE6] text-sm"
                 />
               </div>
               <div>
-                <label className="block text-xs font-semibold uppercase tracking-wider text-[#6D6458] mb-1.5">
+                <label className="block text-xs font-semibold uppercase tracking-wider text-[#6D6458] dark:text-[#A59B8E] mb-1.5">
                   City / Remote
                 </label>
                 <input
                   type="text"
                   value={form.location}
                   onChange={(e) => setForm((p) => ({ ...p, location: e.target.value }))}
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-[#DED6C8] bg-white text-sm"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-[#DED6C8] dark:border-[#3A332C] bg-white dark:bg-[#24201C] text-[#1F1D1A] dark:text-[#F5EFE6] text-sm"
                 />
               </div>
             </div>
 
             <div>
-              <label className="block text-xs font-semibold uppercase tracking-wider text-[#6D6458] mb-1.5">
+              <label className="block text-xs font-semibold uppercase tracking-wider text-[#6D6458] dark:text-[#A59B8E] mb-1.5">
                 Headline
               </label>
               <input
@@ -859,12 +859,12 @@ export default function ProfilePage() {
                 value={form.headline}
                 onChange={(e) => setForm((p) => ({ ...p, headline: e.target.value }))}
                 placeholder="What do you do or obsess over?"
-                className="w-full px-3.5 py-2.5 rounded-xl border border-[#DED6C8] bg-white text-sm"
+                className="w-full px-3.5 py-2.5 rounded-xl border border-[#DED6C8] dark:border-[#3A332C] bg-white dark:bg-[#24201C] text-[#1F1D1A] dark:text-[#F5EFE6] placeholder:text-[#8C8275] text-sm"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-semibold uppercase tracking-wider text-[#6D6458] mb-1.5">
+              <label className="block text-xs font-semibold uppercase tracking-wider text-[#6D6458] dark:text-[#A59B8E] mb-1.5">
                 Bio
               </label>
               <textarea
@@ -872,14 +872,14 @@ export default function ProfilePage() {
                 value={form.bio}
                 onChange={(e) => setForm((p) => ({ ...p, bio: e.target.value }))}
                 placeholder="Tell folks what kind of conversations energize you..."
-                className="w-full px-3.5 py-2.5 rounded-xl border border-[#DED6C8] bg-white text-sm"
+                className="w-full px-3.5 py-2.5 rounded-xl border border-[#DED6C8] dark:border-[#3A332C] bg-white dark:bg-[#24201C] text-[#1F1D1A] dark:text-[#F5EFE6] placeholder:text-[#8C8275] text-sm"
               />
             </div>
 
             {/* Interests Tags */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <label className="block text-xs font-semibold uppercase tracking-wider text-[#6D6458] mb-1.5">
+                <label className="block text-xs font-semibold uppercase tracking-wider text-[#6D6458] dark:text-[#A59B8E] mb-1.5">
                   Happy to Share
                 </label>
                 <div className="flex gap-2 mb-2">
@@ -894,12 +894,12 @@ export default function ProfilePage() {
                       }
                     }}
                     placeholder="Add topic..."
-                    className="flex-1 px-3 py-2 rounded-xl border border-[#DED6C8] bg-white text-xs"
+                    className="flex-1 px-3 py-2 rounded-xl border border-[#DED6C8] dark:border-[#3A332C] bg-white dark:bg-[#24201C] text-[#1F1D1A] dark:text-[#F5EFE6] placeholder:text-[#8C8275] text-xs"
                   />
                   <button
                     type="button"
                     onClick={() => addTagTo("can_share", shareInput, setShareInput)}
-                    className="px-2.5 py-2 rounded-xl bg-[#F3EDE3] text-xs font-semibold"
+                    className="px-2.5 py-2 rounded-xl bg-[#F3EDE3] dark:bg-[#26221E] text-xs font-semibold"
                   >
                     <Plus className="w-3.5 h-3.5" />
                   </button>
@@ -908,7 +908,7 @@ export default function ProfilePage() {
                   {form.can_share.map((t) => (
                     <span
                       key={t}
-                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#FDF1EC] text-[#B34B2D] text-xs"
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#FDF1EC] dark:bg-[#3A231C] text-[#B34B2D] dark:text-[#F2A88F] text-xs"
                     >
                       {t}
                       <button type="button" onClick={() => removeTagFrom("can_share", t)}>
@@ -920,7 +920,7 @@ export default function ProfilePage() {
               </div>
 
               <div>
-                <label className="block text-xs font-semibold uppercase tracking-wider text-[#6D6458] mb-1.5">
+                <label className="block text-xs font-semibold uppercase tracking-wider text-[#6D6458] dark:text-[#A59B8E] mb-1.5">
                   Curious to Learn
                 </label>
                 <div className="flex gap-2 mb-2">
@@ -935,12 +935,12 @@ export default function ProfilePage() {
                       }
                     }}
                     placeholder="Add curiosity..."
-                    className="flex-1 px-3 py-2 rounded-xl border border-[#DED6C8] bg-white text-xs"
+                    className="flex-1 px-3 py-2 rounded-xl border border-[#DED6C8] dark:border-[#3A332C] bg-white dark:bg-[#24201C] text-[#1F1D1A] dark:text-[#F5EFE6] placeholder:text-[#8C8275] text-xs"
                   />
                   <button
                     type="button"
                     onClick={() => addTagTo("want_to_learn", learnInput, setLearnInput)}
-                    className="px-2.5 py-2 rounded-xl bg-[#F3EDE3] text-xs font-semibold"
+                    className="px-2.5 py-2 rounded-xl bg-[#F3EDE3] dark:bg-[#26221E] text-xs font-semibold"
                   >
                     <Plus className="w-3.5 h-3.5" />
                   </button>
@@ -949,7 +949,7 @@ export default function ProfilePage() {
                   {form.want_to_learn.map((t) => (
                     <span
                       key={t}
-                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#EBF3F1] text-[#2F5D50] text-xs"
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#EBF3F1] dark:bg-[#1B2E29] text-[#2F5D50] dark:text-[#82C9B4] text-xs"
                     >
                       {t}
                       <button type="button" onClick={() => removeTagFrom("want_to_learn", t)}>
@@ -962,28 +962,28 @@ export default function ProfilePage() {
             </div>
 
             {/* Working / Experience Editor */}
-            <div className="pt-4 border-t border-[#EFE9DE] space-y-3">
+            <div className="pt-4 border-t border-[#EFE9DE] dark:border-[#2C2722] space-y-3">
               <div className="flex items-center justify-between">
-                <h3 className="text-xs font-semibold uppercase tracking-wider text-[#6D6458] flex items-center gap-1.5">
-                  <Briefcase className="w-3.5 h-3.5 text-[#C85A3A]" />
+                <h3 className="text-xs font-semibold uppercase tracking-wider text-[#6D6458] dark:text-[#A59B8E] flex items-center gap-1.5">
+                  <Briefcase className="w-3.5 h-3.5 text-[#C85A3A] dark:text-[#E89275]" />
                   Working / Experience
                 </h3>
                 <button
                   type="button"
                   onClick={addWork}
-                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#F3EDE3] hover:bg-[#E7DFD1] text-xs font-semibold text-[#1F1D1A]"
+                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#F3EDE3] dark:bg-[#26221E] hover:bg-[#E7DFD1] dark:hover:bg-[#302A24] text-xs font-semibold text-[#1F1D1A] dark:text-[#F5EFE6]"
                 >
                   <Plus className="w-3.5 h-3.5" /> Add Role
                 </button>
               </div>
               {form.work_experience.length === 0 && (
-                <p className="text-xs text-[#8C8275] italic">No work roles added yet.</p>
+                <p className="text-xs text-[#8C8275] dark:text-[#8F8578] italic">No work roles added yet.</p>
               )}
               <div className="space-y-3">
                 {form.work_experience.map((w) => (
                   <div
                     key={w.id}
-                    className="p-3.5 rounded-xl border border-[#E5DDD0] bg-[#FAF7F2] space-y-2.5"
+                    className="p-3.5 rounded-xl border border-[#E5DDD0] dark:border-[#312B25] bg-[#FAF7F2] dark:bg-[#24201C] space-y-2.5"
                   >
                     <div className="flex items-start justify-between gap-2">
                       <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 flex-1">
@@ -994,7 +994,7 @@ export default function ProfilePage() {
                             updateListItem("work_experience", w.id, { role: e.target.value })
                           }
                           placeholder="Role (e.g. Product Designer)"
-                          className="px-3 py-2 rounded-lg border border-[#DED6C8] bg-white text-xs"
+                          className="px-3 py-2 rounded-lg border border-[#DED6C8] dark:border-[#3A332C] bg-white dark:bg-[#1C1916] text-[#1F1D1A] dark:text-[#F5EFE6] placeholder:text-[#8C8275] text-xs"
                         />
                         <input
                           type="text"
@@ -1005,7 +1005,7 @@ export default function ProfilePage() {
                             })
                           }
                           placeholder="Company / Team"
-                          className="px-3 py-2 rounded-lg border border-[#DED6C8] bg-white text-xs"
+                          className="px-3 py-2 rounded-lg border border-[#DED6C8] dark:border-[#3A332C] bg-white dark:bg-[#1C1916] text-[#1F1D1A] dark:text-[#F5EFE6] placeholder:text-[#8C8275] text-xs"
                         />
                         <input
                           type="text"
@@ -1014,14 +1014,14 @@ export default function ProfilePage() {
                             updateListItem("work_experience", w.id, { period: e.target.value })
                           }
                           placeholder="Period (e.g. 2023 – Present)"
-                          className="px-3 py-2 rounded-lg border border-[#DED6C8] bg-white text-xs"
+                          className="px-3 py-2 rounded-lg border border-[#DED6C8] dark:border-[#3A332C] bg-white dark:bg-[#1C1916] text-[#1F1D1A] dark:text-[#F5EFE6] placeholder:text-[#8C8275] text-xs"
                         />
                       </div>
                       <button
                         type="button"
                         onClick={() => removeListItem("work_experience", w.id)}
                         title="Remove role"
-                        className="p-1.5 rounded-lg text-[#8C8275] hover:text-[#B34B2D] hover:bg-[#FDF1EC]"
+                        className="p-1.5 rounded-lg text-[#8C8275] dark:text-[#8F8578] hover:text-[#B34B2D] dark:hover:text-[#F2A88F] hover:bg-[#FDF1EC] dark:hover:bg-[#3A231C]"
                       >
                         <Trash2 className="w-4 h-4" />
                       </button>
@@ -1033,7 +1033,7 @@ export default function ProfilePage() {
                         updateListItem("work_experience", w.id, { description: e.target.value })
                       }
                       placeholder="Short note on what you work on (optional)"
-                      className="w-full px-3 py-2 rounded-lg border border-[#DED6C8] bg-white text-xs"
+                      className="w-full px-3 py-2 rounded-lg border border-[#DED6C8] dark:border-[#3A332C] bg-white dark:bg-[#1C1916] text-[#1F1D1A] dark:text-[#F5EFE6] placeholder:text-[#8C8275] text-xs"
                     />
                   </div>
                 ))}
@@ -1041,28 +1041,28 @@ export default function ProfilePage() {
             </div>
 
             {/* Education Editor */}
-            <div className="pt-4 border-t border-[#EFE9DE] space-y-3">
+            <div className="pt-4 border-t border-[#EFE9DE] dark:border-[#2C2722] space-y-3">
               <div className="flex items-center justify-between">
-                <h3 className="text-xs font-semibold uppercase tracking-wider text-[#6D6458] flex items-center gap-1.5">
-                  <GraduationCap className="w-3.5 h-3.5 text-[#2F5D50]" />
+                <h3 className="text-xs font-semibold uppercase tracking-wider text-[#6D6458] dark:text-[#A59B8E] flex items-center gap-1.5">
+                  <GraduationCap className="w-3.5 h-3.5 text-[#2F5D50] dark:text-[#7EC4B0]" />
                   Education
                 </h3>
                 <button
                   type="button"
                   onClick={addEducation}
-                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#F3EDE3] hover:bg-[#E7DFD1] text-xs font-semibold text-[#1F1D1A]"
+                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#F3EDE3] dark:bg-[#26221E] hover:bg-[#E7DFD1] dark:hover:bg-[#302A24] text-xs font-semibold text-[#1F1D1A] dark:text-[#F5EFE6]"
                 >
                   <Plus className="w-3.5 h-3.5" /> Add Education
                 </button>
               </div>
               {form.education.length === 0 && (
-                <p className="text-xs text-[#8C8275] italic">No education entries added yet.</p>
+                <p className="text-xs text-[#8C8275] dark:text-[#8F8578] italic">No education entries added yet.</p>
               )}
               <div className="space-y-3">
                 {form.education.map((ed) => (
                   <div
                     key={ed.id}
-                    className="p-3.5 rounded-xl border border-[#E5DDD0] bg-[#FAF7F2] space-y-2.5"
+                    className="p-3.5 rounded-xl border border-[#E5DDD0] dark:border-[#312B25] bg-[#FAF7F2] dark:bg-[#24201C] space-y-2.5"
                   >
                     <div className="flex items-start justify-between gap-2">
                       <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 flex-1">
@@ -1073,7 +1073,7 @@ export default function ProfilePage() {
                             updateListItem("education", ed.id, { degree: e.target.value })
                           }
                           placeholder="Degree / Program"
-                          className="px-3 py-2 rounded-lg border border-[#DED6C8] bg-white text-xs"
+                          className="px-3 py-2 rounded-lg border border-[#DED6C8] dark:border-[#3A332C] bg-white dark:bg-[#1C1916] text-[#1F1D1A] dark:text-[#F5EFE6] placeholder:text-[#8C8275] text-xs"
                         />
                         <input
                           type="text"
@@ -1082,7 +1082,7 @@ export default function ProfilePage() {
                             updateListItem("education", ed.id, { institution: e.target.value })
                           }
                           placeholder="University / School"
-                          className="px-3 py-2 rounded-lg border border-[#DED6C8] bg-white text-xs"
+                          className="px-3 py-2 rounded-lg border border-[#DED6C8] dark:border-[#3A332C] bg-white dark:bg-[#1C1916] text-[#1F1D1A] dark:text-[#F5EFE6] placeholder:text-[#8C8275] text-xs"
                         />
                         <input
                           type="text"
@@ -1091,14 +1091,14 @@ export default function ProfilePage() {
                             updateListItem("education", ed.id, { period: e.target.value })
                           }
                           placeholder="Years (e.g. 2018 – 2022)"
-                          className="px-3 py-2 rounded-lg border border-[#DED6C8] bg-white text-xs"
+                          className="px-3 py-2 rounded-lg border border-[#DED6C8] dark:border-[#3A332C] bg-white dark:bg-[#1C1916] text-[#1F1D1A] dark:text-[#F5EFE6] placeholder:text-[#8C8275] text-xs"
                         />
                       </div>
                       <button
                         type="button"
                         onClick={() => removeListItem("education", ed.id)}
                         title="Remove education"
-                        className="p-1.5 rounded-lg text-[#8C8275] hover:text-[#B34B2D] hover:bg-[#FDF1EC]"
+                        className="p-1.5 rounded-lg text-[#8C8275] dark:text-[#8F8578] hover:text-[#B34B2D] dark:hover:text-[#F2A88F] hover:bg-[#FDF1EC] dark:hover:bg-[#3A231C]"
                       >
                         <Trash2 className="w-4 h-4" />
                       </button>
@@ -1110,7 +1110,7 @@ export default function ProfilePage() {
                         updateListItem("education", ed.id, { details: e.target.value })
                       }
                       placeholder="Focus area, clubs, or honors (optional)"
-                      className="w-full px-3 py-2 rounded-lg border border-[#DED6C8] bg-white text-xs"
+                      className="w-full px-3 py-2 rounded-lg border border-[#DED6C8] dark:border-[#3A332C] bg-white dark:bg-[#1C1916] text-[#1F1D1A] dark:text-[#F5EFE6] placeholder:text-[#8C8275] text-xs"
                     />
                   </div>
                 ))}
@@ -1118,22 +1118,22 @@ export default function ProfilePage() {
             </div>
 
             {/* Achievements & Milestones Editor */}
-            <div className="pt-4 border-t border-[#EFE9DE] space-y-3">
+            <div className="pt-4 border-t border-[#EFE9DE] dark:border-[#2C2722] space-y-3">
               <div className="flex items-center justify-between">
-                <h3 className="text-xs font-semibold uppercase tracking-wider text-[#6D6458] flex items-center gap-1.5">
-                  <Award className="w-3.5 h-3.5 text-[#B5651D]" />
+                <h3 className="text-xs font-semibold uppercase tracking-wider text-[#6D6458] dark:text-[#A59B8E] flex items-center gap-1.5">
+                  <Award className="w-3.5 h-3.5 text-[#B5651D] dark:text-[#E5A05D]" />
                   Achievements, Certifications & Projects
                 </h3>
                 <button
                   type="button"
                   onClick={addAchievement}
-                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#F3EDE3] hover:bg-[#E7DFD1] text-xs font-semibold text-[#1F1D1A]"
+                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#F3EDE3] dark:bg-[#26221E] hover:bg-[#E7DFD1] dark:hover:bg-[#302A24] text-xs font-semibold text-[#1F1D1A] dark:text-[#F5EFE6]"
                 >
                   <Plus className="w-3.5 h-3.5" /> Add Milestone
                 </button>
               </div>
               {form.achievements.length === 0 && (
-                <p className="text-xs text-[#8C8275] italic">
+                <p className="text-xs text-[#8C8275] dark:text-[#8F8578] italic">
                   No achievements, certifications, talks, or side projects added yet.
                 </p>
               )}
@@ -1141,7 +1141,7 @@ export default function ProfilePage() {
                 {form.achievements.map((ach) => (
                   <div
                     key={ach.id}
-                    className="p-3.5 rounded-xl border border-[#E5DDD0] bg-[#FAF7F2] flex items-start justify-between gap-2"
+                    className="p-3.5 rounded-xl border border-[#E5DDD0] dark:border-[#312B25] bg-[#FAF7F2] dark:bg-[#24201C] flex items-start justify-between gap-2"
                   >
                     <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5 flex-1">
                       <select
@@ -1151,7 +1151,7 @@ export default function ProfilePage() {
                             kind: e.target.value as AchievementKind,
                           })
                         }
-                        className="sm:col-span-3 px-2.5 py-2 rounded-lg border border-[#DED6C8] bg-white text-xs"
+                        className="sm:col-span-3 px-2.5 py-2 rounded-lg border border-[#DED6C8] dark:border-[#3A332C] bg-white dark:bg-[#1C1916] text-[#1F1D1A] dark:text-[#F5EFE6] text-xs"
                       >
                         {ACHIEVEMENT_KINDS.map((k) => (
                           <option key={k} value={k}>
@@ -1166,7 +1166,7 @@ export default function ProfilePage() {
                           updateListItem("achievements", ach.id, { title: e.target.value })
                         }
                         placeholder="Title (e.g. Published OSS Tool)"
-                        className="sm:col-span-5 px-3 py-2 rounded-lg border border-[#DED6C8] bg-white text-xs"
+                        className="sm:col-span-5 px-3 py-2 rounded-lg border border-[#DED6C8] dark:border-[#3A332C] bg-white dark:bg-[#1C1916] text-[#1F1D1A] dark:text-[#F5EFE6] placeholder:text-[#8C8275] text-xs"
                       />
                       <input
                         type="text"
@@ -1175,7 +1175,7 @@ export default function ProfilePage() {
                           updateListItem("achievements", ach.id, { context: e.target.value })
                         }
                         placeholder="Issuer / Event (optional)"
-                        className="sm:col-span-2 px-3 py-2 rounded-lg border border-[#DED6C8] bg-white text-xs"
+                        className="sm:col-span-2 px-3 py-2 rounded-lg border border-[#DED6C8] dark:border-[#3A332C] bg-white dark:bg-[#1C1916] text-[#1F1D1A] dark:text-[#F5EFE6] placeholder:text-[#8C8275] text-xs"
                       />
                       <input
                         type="text"
@@ -1184,14 +1184,14 @@ export default function ProfilePage() {
                           updateListItem("achievements", ach.id, { year: e.target.value })
                         }
                         placeholder="Year"
-                        className="sm:col-span-2 px-3 py-2 rounded-lg border border-[#DED6C8] bg-white text-xs"
+                        className="sm:col-span-2 px-3 py-2 rounded-lg border border-[#DED6C8] dark:border-[#3A332C] bg-white dark:bg-[#1C1916] text-[#1F1D1A] dark:text-[#F5EFE6] placeholder:text-[#8C8275] text-xs"
                       />
                     </div>
                     <button
                       type="button"
                       onClick={() => removeListItem("achievements", ach.id)}
                       title="Remove milestone"
-                      className="p-1.5 rounded-lg text-[#8C8275] hover:text-[#B34B2D] hover:bg-[#FDF1EC]"
+                      className="p-1.5 rounded-lg text-[#8C8275] dark:text-[#8F8578] hover:text-[#B34B2D] dark:hover:text-[#F2A88F] hover:bg-[#FDF1EC] dark:hover:bg-[#3A231C]"
                     >
                       <Trash2 className="w-4 h-4" />
                     </button>
@@ -1216,14 +1216,14 @@ export default function ProfilePage() {
 
       {/* Background: Work, Education & Achievements */}
       {!editing && (
-        <section className="bg-[#FFFDF9] border border-[#E8E1D5] rounded-2xl p-6 shadow-2xs space-y-5">
+        <section className="bg-[#FFFDF9] dark:bg-[#1C1916] border border-[#E8E1D5] dark:border-[#312B25] rounded-2xl p-6 shadow-2xs space-y-5">
           <div className="flex items-center justify-between gap-3">
             <h2 className="font-display text-xl font-semibold">Background & Highlights</h2>
             {isOwnProfile && (
               <button
                 type="button"
                 onClick={() => setEditing(true)}
-                className="text-xs font-semibold text-[#C85A3A] hover:underline"
+                className="text-xs font-semibold text-[#C85A3A] dark:text-[#E89275] hover:underline"
               >
                 + Add / Edit
               </button>
@@ -1231,8 +1231,8 @@ export default function ProfilePage() {
           </div>
 
           {!hasAnyBackground ? (
-            <div className="p-5 rounded-xl bg-[#FAF7F2] border border-[#EAE2D6] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <p className="text-sm text-[#6D6458]">
+            <div className="p-5 rounded-xl bg-[#FAF7F2] dark:bg-[#24201C] border border-[#EAE2D6] dark:border-[#312B25] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <p className="text-sm text-[#6D6458] dark:text-[#A59B8E]">
                 {isOwnProfile
                   ? "Add where you're working, your education, or achievements & projects so folks know your story."
                   : "No work, education, or achievements listed yet."}
@@ -1241,7 +1241,7 @@ export default function ProfilePage() {
                 <button
                   type="button"
                   onClick={() => setEditing(true)}
-                  className="px-3.5 py-2 rounded-xl bg-[#1F1D1A] text-white text-xs font-semibold shrink-0 self-start"
+                  className="px-3.5 py-2 rounded-xl bg-[#1F1D1A] dark:bg-[#F5EFE6] text-white dark:text-[#181512] text-xs font-semibold shrink-0 self-start"
                 >
                   Add Background
                 </button>
@@ -1251,26 +1251,26 @@ export default function ProfilePage() {
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
               {/* Working / Experience */}
               <div className="space-y-3">
-                <h3 className="text-xs font-semibold uppercase tracking-wider text-[#7A7164] flex items-center gap-1.5">
-                  <Briefcase className="w-3.5 h-3.5 text-[#C85A3A]" />
+                <h3 className="text-xs font-semibold uppercase tracking-wider text-[#7A7164] dark:text-[#A59B8E] flex items-center gap-1.5">
+                  <Briefcase className="w-3.5 h-3.5 text-[#C85A3A] dark:text-[#E89275]" />
                   Working
                 </h3>
                 {workList.length === 0 ? (
-                  <p className="text-xs text-[#8C8275] italic">Not listed yet.</p>
+                  <p className="text-xs text-[#8C8275] dark:text-[#8F8578] italic">Not listed yet.</p>
                 ) : (
                   <div className="space-y-2.5">
                     {workList.map((w) => (
                       <div
                         key={w.id}
-                        className="p-3.5 rounded-xl bg-[#FAF7F2] border border-[#EAE2D6] space-y-1"
+                        className="p-3.5 rounded-xl bg-[#FAF7F2] dark:bg-[#24201C] border border-[#EAE2D6] dark:border-[#312B25] space-y-1"
                       >
-                        <p className="text-sm font-semibold text-[#1F1D1A]">{w.role}</p>
-                        <p className="text-xs font-medium text-[#574F45]">
+                        <p className="text-sm font-semibold text-[#1F1D1A] dark:text-[#F5EFE6]">{w.role}</p>
+                        <p className="text-xs font-medium text-[#574F45] dark:text-[#C7BEB0]">
                           {w.organization}
                           {w.period ? ` · ${w.period}` : ""}
                         </p>
                         {w.description && (
-                          <p className="text-xs text-[#6D6458] leading-relaxed pt-0.5">
+                          <p className="text-xs text-[#6D6458] dark:text-[#A59B8E] leading-relaxed pt-0.5">
                             {w.description}
                           </p>
                         )}
@@ -1282,26 +1282,26 @@ export default function ProfilePage() {
 
               {/* Education */}
               <div className="space-y-3">
-                <h3 className="text-xs font-semibold uppercase tracking-wider text-[#7A7164] flex items-center gap-1.5">
-                  <GraduationCap className="w-3.5 h-3.5 text-[#2F5D50]" />
+                <h3 className="text-xs font-semibold uppercase tracking-wider text-[#7A7164] dark:text-[#A59B8E] flex items-center gap-1.5">
+                  <GraduationCap className="w-3.5 h-3.5 text-[#2F5D50] dark:text-[#7EC4B0]" />
                   Education
                 </h3>
                 {eduList.length === 0 ? (
-                  <p className="text-xs text-[#8C8275] italic">Not listed yet.</p>
+                  <p className="text-xs text-[#8C8275] dark:text-[#8F8578] italic">Not listed yet.</p>
                 ) : (
                   <div className="space-y-2.5">
                     {eduList.map((ed) => (
                       <div
                         key={ed.id}
-                        className="p-3.5 rounded-xl bg-[#FAF7F2] border border-[#EAE2D6] space-y-1"
+                        className="p-3.5 rounded-xl bg-[#FAF7F2] dark:bg-[#24201C] border border-[#EAE2D6] dark:border-[#312B25] space-y-1"
                       >
-                        <p className="text-sm font-semibold text-[#1F1D1A]">{ed.degree}</p>
-                        <p className="text-xs font-medium text-[#574F45]">
+                        <p className="text-sm font-semibold text-[#1F1D1A] dark:text-[#F5EFE6]">{ed.degree}</p>
+                        <p className="text-xs font-medium text-[#574F45] dark:text-[#C7BEB0]">
                           {ed.institution}
                           {ed.period ? ` · ${ed.period}` : ""}
                         </p>
                         {ed.details && (
-                          <p className="text-xs text-[#6D6458] leading-relaxed pt-0.5">
+                          <p className="text-xs text-[#6D6458] dark:text-[#A59B8E] leading-relaxed pt-0.5">
                             {ed.details}
                           </p>
                         )}
@@ -1313,29 +1313,29 @@ export default function ProfilePage() {
 
               {/* Achievements & Milestones */}
               <div className="space-y-3">
-                <h3 className="text-xs font-semibold uppercase tracking-wider text-[#7A7164] flex items-center gap-1.5">
-                  <Award className="w-3.5 h-3.5 text-[#B5651D]" />
+                <h3 className="text-xs font-semibold uppercase tracking-wider text-[#7A7164] dark:text-[#A59B8E] flex items-center gap-1.5">
+                  <Award className="w-3.5 h-3.5 text-[#B5651D] dark:text-[#E5A05D]" />
                   Achievements & More
                 </h3>
                 {achList.length === 0 ? (
-                  <p className="text-xs text-[#8C8275] italic">Not listed yet.</p>
+                  <p className="text-xs text-[#8C8275] dark:text-[#8F8578] italic">Not listed yet.</p>
                 ) : (
                   <div className="space-y-2.5">
                     {achList.map((a) => (
                       <div
                         key={a.id}
-                        className="p-3.5 rounded-xl bg-[#FAF7F2] border border-[#EAE2D6] space-y-1.5"
+                        className="p-3.5 rounded-xl bg-[#FAF7F2] dark:bg-[#24201C] border border-[#EAE2D6] dark:border-[#312B25] space-y-1.5"
                       >
                         <div className="flex items-center justify-between gap-2">
-                          <span className="px-2 py-0.5 rounded-full bg-[#EFE9DE] text-[10px] font-semibold uppercase tracking-wide text-[#5B5246]">
+                          <span className="px-2 py-0.5 rounded-full bg-[#EFE9DE] dark:bg-[#2B2621] text-[10px] font-semibold uppercase tracking-wide text-[#5B5246] dark:text-[#C7BEB0]">
                             {a.kind}
                           </span>
-                          {a.year && <span className="text-[11px] text-[#7A7164]">{a.year}</span>}
+                          {a.year && <span className="text-[11px] text-[#7A7164] dark:text-[#A59B8E]">{a.year}</span>}
                         </div>
-                        <p className="text-sm font-semibold text-[#1F1D1A] leading-snug">
+                        <p className="text-sm font-semibold text-[#1F1D1A] dark:text-[#F5EFE6] leading-snug">
                           {a.title}
                         </p>
-                        {a.context && <p className="text-xs text-[#6D6458]">{a.context}</p>}
+                        {a.context && <p className="text-xs text-[#6D6458] dark:text-[#A59B8E]">{a.context}</p>}
                       </div>
                     ))}
                   </div>
@@ -1347,19 +1347,19 @@ export default function ProfilePage() {
       )}
 
       {isOwnProfile && (
-        <section className="bg-[#FFFDF9] border border-[#E8E1D5] rounded-2xl p-6 shadow-2xs space-y-4">
+        <section className="bg-[#FFFDF9] dark:bg-[#1C1916] border border-[#E8E1D5] dark:border-[#312B25] rounded-2xl p-6 shadow-2xs space-y-4">
           <div className="flex items-center justify-between">
             <h2 className="font-display text-xl font-semibold flex items-center gap-2">
-              <CalendarCheck className="w-5 h-5 text-[#2F5D50]" />
+              <CalendarCheck className="w-5 h-5 text-[#2F5D50] dark:text-[#7EC4B0]" />
               Your Knowledge Dates
             </h2>
-            <Link to="/messages" className="text-xs font-semibold text-[#C85A3A] hover:underline">
+            <Link to="/messages" className="text-xs font-semibold text-[#C85A3A] dark:text-[#E89275] hover:underline">
               Open Group Messages →
             </Link>
           </div>
 
           {myDates.length === 0 ? (
-            <p className="text-sm text-[#7A7164]">
+            <p className="text-sm text-[#7A7164] dark:text-[#A59B8E]">
               No Knowledge Dates scheduled yet. Once your Huddle group chats, use “Plan Date” to lock one in!
             </p>
           ) : (
@@ -1369,28 +1369,28 @@ export default function ProfilePage() {
                 return (
                   <div
                     key={kd.id}
-                    className="p-4 rounded-xl border border-[#EAE2D6] bg-[#FAF7F2] flex flex-col justify-between gap-3"
+                    className="p-4 rounded-xl border border-[#EAE2D6] dark:border-[#312B25] bg-[#FAF7F2] dark:bg-[#24201C] flex flex-col justify-between gap-3"
                   >
                     <div className="space-y-2">
                       <div className="flex items-center justify-between gap-2">
                         <span
                           className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold capitalize ${
                             kd.status === "confirmed"
-                              ? "bg-[#EBF3F1] text-[#2F5D50]"
-                              : "bg-[#FEF6E6] text-[#9A6715]"
+                              ? "bg-[#EBF3F1] text-[#2F5D50] dark:bg-[#1B2E29] dark:text-[#82C9B4]"
+                              : "bg-[#FEF6E6] text-[#9A6715] dark:bg-[#332714] dark:text-[#F0C06D]"
                           }`}
                         >
                           {kd.status}
                         </span>
-                        <span className="text-xs font-medium text-[#6D6458] flex items-center gap-1">
+                        <span className="text-xs font-medium text-[#6D6458] dark:text-[#A59B8E] flex items-center gap-1">
                           <Clock className="w-3.5 h-3.5" />
                           {formatDateTime(kd.scheduled_at)}
                         </span>
                       </div>
-                      <h3 className="font-display text-base font-semibold text-[#1F1D1A]">
+                      <h3 className="font-display text-base font-semibold text-[#1F1D1A] dark:text-[#F5EFE6]">
                         {kd.post_title}
                       </h3>
-                      <div className="flex items-center gap-2 text-xs text-[#574F45]">
+                      <div className="flex items-center gap-2 text-xs text-[#574F45] dark:text-[#C7BEB0]">
                         <div className="flex -space-x-1.5">
                           {others.slice(0, 3).map((m) => (
                             <Avatar
@@ -1398,7 +1398,7 @@ export default function ProfilePage() {
                               name={m.name}
                               color={m.avatar_color}
                               size="xs"
-                              className="ring-2 ring-[#FAF7F2]"
+                              className="ring-2 ring-[#FAF7F2] dark:ring-[#24201C]"
                             />
                           ))}
                         </div>
@@ -1407,7 +1407,7 @@ export default function ProfilePage() {
                         </span>
                       </div>
                       {kd.place_or_link && (
-                        <p className="text-xs text-[#6D6458] flex items-center gap-1.5">
+                        <p className="text-xs text-[#6D6458] dark:text-[#A59B8E] flex items-center gap-1.5">
                           <MapPin className="w-3.5 h-3.5" />
                           {kd.place_or_link}
                         </p>
@@ -1417,7 +1417,7 @@ export default function ProfilePage() {
                     <button
                       type="button"
                       onClick={() => navigate(`/messages?conversationId=${kd.conversation_id}`)}
-                      className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-[#DED6C8] hover:border-[#1F1D1A] text-xs font-semibold text-[#1F1D1A]"
+                      className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg bg-white dark:bg-[#1C1916] border border-[#DED6C8] dark:border-[#3A332C] hover:border-[#1F1D1A] dark:hover:border-[#F5EFE6] text-xs font-semibold text-[#1F1D1A] dark:text-[#F5EFE6]"
                     >
                       <MessageCircle className="w-3.5 h-3.5" />
                       View Group Chat
@@ -1434,29 +1434,29 @@ export default function ProfilePage() {
       {selectedHuddle && (
         <div
           onClick={() => setSelectedHuddle(null)}
-          className="fixed inset-0 z-50 bg-[#1F1D1A]/35 backdrop-blur-[2px] flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-[#1F1D1A]/35 dark:bg-black/60 backdrop-blur-[2px] flex items-center justify-center p-4"
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-lg max-h-[85vh] overflow-y-auto rounded-2xl bg-[#FFFDF9] border border-[#E8E1D5] shadow-xl p-6 space-y-5"
+            className="w-full max-w-lg max-h-[85vh] overflow-y-auto rounded-2xl bg-[#FFFDF9] dark:bg-[#1C1916] border border-[#E8E1D5] dark:border-[#312B25] shadow-xl p-6 space-y-5"
           >
             <div className="flex items-start justify-between gap-3">
               <div className="space-y-1.5 min-w-0">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="px-2.5 py-0.5 rounded-full bg-[#EFE9DE] text-[10px] font-semibold uppercase tracking-wide text-[#5B5246]">
+                  <span className="px-2.5 py-0.5 rounded-full bg-[#EFE9DE] dark:bg-[#26221E] text-[10px] font-semibold uppercase tracking-wide text-[#5B5246] dark:text-[#C7BEB0]">
                     {selectedHuddle.role === "hosted" ? "Hosted Idea" : "Participated"}
                   </span>
                   <FormatBadge format={selectedHuddle.format} />
                   {selectedHuddle.hostName && (
-                    <span className="text-[11px] text-[#7A7164]">
+                    <span className="text-[11px] text-[#7A7164] dark:text-[#A59B8E]">
                       Hosted by {selectedHuddle.hostName}
                     </span>
                   )}
                 </div>
-                <h3 className="font-display text-xl font-semibold text-[#1F1D1A] leading-snug">
+                <h3 className="font-display text-xl font-semibold text-[#1F1D1A] dark:text-[#F5EFE6] leading-snug">
                   {selectedHuddle.title}
                 </h3>
-                <p className="text-xs text-[#7A7164]">
+                <p className="text-xs text-[#7A7164] dark:text-[#A59B8E]">
                   How {profile.name.split(" ")[0]} performed in this Huddle
                 </p>
               </div>
@@ -1465,14 +1465,14 @@ export default function ProfilePage() {
                 type="button"
                 onClick={() => setSelectedHuddle(null)}
                 aria-label="Close feedback pop-out"
-                className="p-1.5 rounded-lg text-[#7A7164] hover:text-[#1F1D1A] hover:bg-[#FAF7F2]"
+                className="p-1.5 rounded-lg text-[#7A7164] dark:text-[#A59B8E] hover:text-[#1F1D1A] dark:hover:text-[#F5EFE6] hover:bg-[#FAF7F2] dark:hover:bg-[#26221E]"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
             {selectedHuddleFeedback.length === 0 ? (
-              <div className="p-4 rounded-xl bg-[#FAF7F2] border border-[#EAE2D6] text-xs text-[#7A7164]">
+              <div className="p-4 rounded-xl bg-[#FAF7F2] dark:bg-[#24201C] border border-[#EAE2D6] dark:border-[#312B25] text-xs text-[#7A7164] dark:text-[#A59B8E]">
                 No peer feedback recorded for this Huddle yet.
               </div>
             ) : (
@@ -1480,7 +1480,7 @@ export default function ProfilePage() {
                 {selectedHuddleFeedback.map((fb) => (
                   <div
                     key={fb.id}
-                    className="p-4 rounded-xl bg-[#FAF7F2] border border-[#EAE2D6] space-y-2.5"
+                    className="p-4 rounded-xl bg-[#FAF7F2] dark:bg-[#24201C] border border-[#EAE2D6] dark:border-[#312B25] space-y-2.5"
                   >
                     <div className="flex items-start justify-between gap-2">
                       <Link
@@ -1494,10 +1494,10 @@ export default function ProfilePage() {
                           size="sm"
                         />
                         <div className="min-w-0">
-                          <p className="text-sm font-semibold text-[#1F1D1A] truncate group-hover:text-[#C85A3A]">
+                          <p className="text-sm font-semibold text-[#1F1D1A] dark:text-[#F5EFE6] truncate group-hover:text-[#C85A3A] dark:group-hover:text-[#E89275]">
                             {fb.reviewer.name}
                           </p>
-                          <p className="text-[11px] text-[#7A7164] truncate">
+                          <p className="text-[11px] text-[#7A7164] dark:text-[#A59B8E] truncate">
                             {fb.reviewer.headline || "Huddle Member"}
                           </p>
                         </div>
@@ -1505,7 +1505,7 @@ export default function ProfilePage() {
 
                       <div className="flex items-center gap-2 shrink-0">
                         {fb.highlight_tag && (
-                          <span className="px-2.5 py-0.5 rounded-full bg-white border border-[#E2D9CA] text-[11px] font-medium text-[#4C453B]">
+                          <span className="px-2.5 py-0.5 rounded-full bg-white dark:bg-[#1C1916] border border-[#E2D9CA] dark:border-[#3A332C] text-[11px] font-medium text-[#4C453B] dark:text-[#D4CBC0]">
                             {fb.highlight_tag}
                           </span>
                         )}
@@ -1514,7 +1514,7 @@ export default function ProfilePage() {
                             type="button"
                             onClick={() => handleDeleteFeedback(fb.id)}
                             title="Delete your feedback"
-                            className="p-1 rounded-lg text-[#8C8275] hover:text-[#B34B2D] hover:bg-[#FDF1EC]"
+                            className="p-1 rounded-lg text-[#8C8275] dark:text-[#8F8578] hover:text-[#B34B2D] dark:hover:text-[#F2A88F] hover:bg-[#FDF1EC] dark:hover:bg-[#3A231C]"
                           >
                             <Trash2 className="w-3.5 h-3.5" />
                           </button>
@@ -1522,10 +1522,10 @@ export default function ProfilePage() {
                       </div>
                     </div>
 
-                    <p className="text-xs sm:text-[13px] text-[#3E3831] leading-relaxed">
+                    <p className="text-xs sm:text-[13px] text-[#3E3831] dark:text-[#D4CBC0] leading-relaxed">
                       &ldquo;{fb.comment}&rdquo;
                     </p>
-                    <p className="text-[11px] text-[#8C8275]">
+                    <p className="text-[11px] text-[#8C8275] dark:text-[#8F8578]">
                       {formatRelativeDate(fb.created_at)}
                     </p>
                   </div>
@@ -1536,14 +1536,14 @@ export default function ProfilePage() {
             {!isOwnProfile && currentUser && (
               <form
                 onSubmit={handleFeedbackSubmit}
-                className="pt-4 border-t border-[#EFE9DE] space-y-3"
+                className="pt-4 border-t border-[#EFE9DE] dark:border-[#2C2722] space-y-3"
               >
-                <p className="text-xs font-semibold uppercase tracking-wider text-[#6D6458]">
+                <p className="text-xs font-semibold uppercase tracking-wider text-[#6D6458] dark:text-[#A59B8E]">
                   Add Feedback on This Huddle
                 </p>
 
                 {fbError && (
-                  <p className="text-xs font-medium text-[#B34B2D] bg-[#FDF1EC] border border-[#F6D6C9] px-3 py-2 rounded-lg">
+                  <p className="text-xs font-medium text-[#B34B2D] dark:text-[#F2A88F] bg-[#FDF1EC] dark:bg-[#3A231C] border border-[#F6D6C9] dark:border-[#5C3529] px-3 py-2 rounded-lg">
                     {fbError}
                   </p>
                 )}
@@ -1556,8 +1556,8 @@ export default function ProfilePage() {
                       onClick={() => setFbTag(tag === fbTag ? "" : tag)}
                       className={`px-2.5 py-1 rounded-full text-[11px] font-medium border transition-colors ${
                         fbTag === tag
-                          ? "bg-[#1F1D1A] text-white border-[#1F1D1A]"
-                          : "bg-white text-[#574F45] border-[#DED6C8] hover:border-[#1F1D1A]"
+                          ? "bg-[#1F1D1A] text-white border-[#1F1D1A] dark:bg-[#F5EFE6] dark:text-[#181512] dark:border-[#F5EFE6]"
+                          : "bg-white dark:bg-[#24201C] text-[#574F45] dark:text-[#C7BEB0] border-[#DED6C8] dark:border-[#3A332C] hover:border-[#1F1D1A] dark:hover:border-[#F5EFE6]"
                       }`}
                     >
                       {tag}
@@ -1571,14 +1571,14 @@ export default function ProfilePage() {
                   value={fbComment}
                   onChange={(e) => setFbComment(e.target.value)}
                   placeholder={`Share how ${profile.name.split(" ")[0]} contributed in this session...`}
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-[#DED6C8] bg-white text-sm"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-[#DED6C8] dark:border-[#3A332C] bg-white dark:bg-[#24201C] text-[#1F1D1A] dark:text-[#F5EFE6] placeholder:text-[#8C8275] text-sm"
                 />
 
                 <div className="flex justify-end">
                   <button
                     type="submit"
                     disabled={fbSubmitting}
-                    className="px-4 py-2 rounded-xl bg-[#1F1D1A] hover:bg-[#332F2A] text-white text-xs font-semibold disabled:opacity-60"
+                    className="px-4 py-2 rounded-xl bg-[#1F1D1A] hover:bg-[#332F2A] dark:bg-[#F5EFE6] dark:hover:bg-[#E7DFD2] text-white dark:text-[#181512] text-xs font-semibold disabled:opacity-60"
                   >
                     {fbSubmitting ? "Saving..." : "Post Feedback"}
                   </button>

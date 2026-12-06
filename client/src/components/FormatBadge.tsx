@@ -8,17 +8,20 @@ const FORMAT_META: Record<
   virtual: {
     label: "Virtual",
     icon: Globe,
-    className: "bg-[#EBF3F1] text-[#2F5D50] border-[#CFE3DD]",
+    className:
+      "bg-[#EBF3F1] text-[#2F5D50] border-[#CFE3DD] dark:bg-[#1B2E29] dark:text-[#82C9B4] dark:border-[#2C4A42]",
   },
   "in-person": {
     label: "In-Person",
     icon: Coffee,
-    className: "bg-[#FDF1EC] text-[#B34B2D] border-[#F6D6C9]",
+    className:
+      "bg-[#FDF1EC] text-[#B34B2D] border-[#F6D6C9] dark:bg-[#3A231C] dark:text-[#F2A88F] dark:border-[#5C3529]",
   },
   either: {
     label: "Virtual or Coffee",
     icon: Sparkles,
-    className: "bg-[#F5F1EA] text-[#5B5246] border-[#E4DDD0]",
+    className:
+      "bg-[#F5F1EA] text-[#5B5246] border-[#E4DDD0] dark:bg-[#26221E] dark:text-[#D4CBC0] dark:border-[#3A332C]",
   },
 };
 

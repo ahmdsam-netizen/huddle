@@ -115,16 +115,16 @@ export default function FeedPage() {
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
-          <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[#C85A3A] mb-1.5">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[#C85A3A] dark:text-[#E89275] mb-1.5">
             Curated Peer Exchange
           </p>
-          <h1 className="font-display text-3xl sm:text-4xl font-semibold tracking-[-0.025em] text-[#1F1D1A] leading-tight">
+          <h1 className="font-display text-3xl sm:text-4xl font-semibold tracking-[-0.025em] text-[#1F1D1A] dark:text-[#F5EFE6] leading-tight">
             Where curious professionals{" "}
-            <span className="italic font-medium text-[#C85A3A]">huddle</span> over real craft.
+            <span className="italic font-medium text-[#C85A3A] dark:text-[#E89275]">huddle</span> over real craft.
           </h1>
-          <p className="text-sm sm:text-[15px] text-[#6D6458] mt-1.5 max-w-2xl">
+          <p className="text-sm sm:text-[15px] text-[#6D6458] dark:text-[#A59B8E] mt-1.5 max-w-2xl">
             Focused, topic-led conversations with practitioners—say{" "}
-            <span className="font-semibold text-[#1F1D1A]">Count Me In</span> to join a table and
+            <span className="font-semibold text-[#1F1D1A] dark:text-[#F5EFE6]">Count Me In</span> to join a table and
             exchange ideas.
           </p>
         </div>
@@ -141,8 +141,8 @@ export default function FeedPage() {
         <div
           className={`flex items-center justify-between gap-3 px-4 py-3 rounded-xl text-sm border ${
             toast.type === "error"
-              ? "bg-[#FDF1EC] border-[#F2C6B6] text-[#B34B2D]"
-              : "bg-[#EBF3F1] border-[#CFE3DD] text-[#2F5D50]"
+              ? "bg-[#FDF1EC] border-[#F2C6B6] text-[#B34B2D] dark:bg-[#3A231C] dark:border-[#5C3529] dark:text-[#F2A88F]"
+              : "bg-[#EBF3F1] border-[#CFE3DD] text-[#2F5D50] dark:bg-[#1B2E29] dark:border-[#2C4A42] dark:text-[#82C9B4]"
           }`}
         >
           <span>{toast.message}</span>
@@ -153,16 +153,16 @@ export default function FeedPage() {
       )}
 
       {/* Search & Filters */}
-      <div className="bg-[#FFFDF9] border border-[#E8E1D5] rounded-2xl p-4 space-y-3 shadow-2xs">
+      <div className="bg-[#FFFDF9] dark:bg-[#1C1916] border border-[#E8E1D5] dark:border-[#312B25] rounded-2xl p-4 space-y-3 shadow-2xs">
         <div className="flex flex-col sm:flex-row gap-3">
           <div className="relative flex-1">
-            <Search className="w-4 h-4 text-[#8C8275] absolute left-3.5 top-1/2 -translate-y-1/2" />
+            <Search className="w-4 h-4 text-[#8C8275] dark:text-[#8F8578] absolute left-3.5 top-1/2 -translate-y-1/2" />
             <input
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search topics, tags, or hosts..."
-              className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-[#E2DAD0] bg-[#FAF7F2] text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#C85A3A]/30"
+              className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-[#E2DAD0] dark:border-[#3A332C] bg-[#FAF7F2] dark:bg-[#24201C] text-[#1F1D1A] dark:text-[#F5EFE6] placeholder:text-[#8C8275] text-sm focus:bg-white dark:focus:bg-[#181512] focus:outline-none focus:ring-2 focus:ring-[#C85A3A]/30"
             />
           </div>
 
@@ -178,8 +178,8 @@ export default function FeedPage() {
                 onClick={() => setFormatFilter(opt.value)}
                 className={`px-3.5 py-2 rounded-xl text-xs font-semibold whitespace-nowrap transition-colors ${
                   formatFilter === opt.value
-                    ? "bg-[#1F1D1A] text-[#FAF7F2]"
-                    : "bg-[#F3EDE3] text-[#5B5246] hover:bg-[#E9E1D4]"
+                    ? "bg-[#1F1D1A] text-[#FAF7F2] dark:bg-[#F5EFE6] dark:text-[#181512]"
+                    : "bg-[#F3EDE3] text-[#5B5246] hover:bg-[#E9E1D4] dark:bg-[#26221E] dark:text-[#C7BEB0] dark:hover:bg-[#302A24]"
                 }`}
               >
                 {opt.label}
@@ -190,7 +190,7 @@ export default function FeedPage() {
 
         {(popularTags.length > 0 || tagFilter) && (
           <div className="flex items-center gap-2 flex-wrap pt-1">
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-[#8C8275]">
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-[#8C8275] dark:text-[#8F8578]">
               Topics:
             </span>
             {tagFilter && (
@@ -210,7 +210,7 @@ export default function FeedPage() {
                   key={tag}
                   type="button"
                   onClick={() => setTagFilter(tag)}
-                  className="px-2.5 py-1 rounded-full text-xs font-medium bg-[#F4EFE6] text-[#574F45] hover:bg-[#EAE2D4] transition-colors"
+                  className="px-2.5 py-1 rounded-full text-xs font-medium bg-[#F4EFE6] dark:bg-[#26221E] text-[#574F45] dark:text-[#C7BEB0] hover:bg-[#EAE2D4] dark:hover:bg-[#302A24] transition-colors"
                 >
                   #{tag}
                 </button>
@@ -225,15 +225,15 @@ export default function FeedPage() {
           {[1, 2, 3].map((n) => (
             <div
               key={n}
-              className="h-48 rounded-2xl bg-[#F2ECE2] animate-pulse border border-[#E8E1D5]"
+              className="h-48 rounded-2xl bg-[#F2ECE2] dark:bg-[#2B2621] animate-pulse border border-[#E8E1D5] dark:border-[#312B25]"
             />
           ))}
         </div>
       ) : posts.length === 0 ? (
-        <div className="bg-[#FFFDF9] border border-[#E8E1D5] rounded-2xl p-10 text-center">
-          <Sparkles className="w-8 h-8 text-[#C85A3A] mx-auto mb-3" />
+        <div className="bg-[#FFFDF9] dark:bg-[#1C1916] border border-[#E8E1D5] dark:border-[#312B25] rounded-2xl p-10 text-center">
+          <Sparkles className="w-8 h-8 text-[#C85A3A] dark:text-[#E89275] mx-auto mb-3" />
           <h3 className="font-display text-xl font-semibold mb-1">No matching Huddles yet</h3>
-          <p className="text-sm text-[#6D6458] mb-5">
+          <p className="text-sm text-[#6D6458] dark:text-[#A59B8E] mb-5">
             Try clearing your filters or be the first to host a conversation on this topic.
           </p>
           <button
@@ -243,7 +243,7 @@ export default function FeedPage() {
               setFormatFilter("");
               setTagFilter("");
             }}
-            className="px-4 py-2 rounded-xl bg-[#1F1D1A] text-white text-sm font-medium"
+            className="px-4 py-2 rounded-xl bg-[#1F1D1A] dark:bg-[#F5EFE6] text-white dark:text-[#181512] text-sm font-medium"
           >
             Reset Filters
           </button>
@@ -258,7 +258,7 @@ export default function FeedPage() {
             return (
               <article
                 key={post.id}
-                className="bg-[#FFFDF9] border border-[#E8E1D5] rounded-2xl p-5 sm:p-6 shadow-2xs hover:border-[#D6CCBC] transition-colors"
+                className="bg-[#FFFDF9] dark:bg-[#1C1916] border border-[#E8E1D5] dark:border-[#312B25] rounded-2xl p-5 sm:p-6 shadow-2xs hover:border-[#D6CCBC] dark:hover:border-[#423A32] transition-colors"
               >
                 <div className="flex items-start justify-between gap-3 mb-4">
                   <Link
@@ -272,19 +272,19 @@ export default function FeedPage() {
                     />
                     <div className="min-w-0">
                       <div className="flex items-center gap-2 flex-wrap">
-                        <span className="text-sm font-semibold text-[#1F1D1A] group-hover:text-[#C85A3A] transition-colors">
+                        <span className="text-sm font-semibold text-[#1F1D1A] dark:text-[#F5EFE6] group-hover:text-[#C85A3A] dark:group-hover:text-[#E89275] transition-colors">
                           {post.author.name}
                         </span>
                         {isMine && (
-                          <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-[#F3EDE3] text-[#6D6458]">
+                          <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-[#F3EDE3] dark:bg-[#26221E] text-[#6D6458] dark:text-[#A59B8E]">
                             You
                           </span>
                         )}
-                        <span className="text-xs text-[#8C8275]">
+                        <span className="text-xs text-[#8C8275] dark:text-[#8F8578]">
                           · {formatRelativeDate(post.created_at)}
                         </span>
                       </div>
-                      <p className="text-xs text-[#6D6458] truncate">
+                      <p className="text-xs text-[#6D6458] dark:text-[#A59B8E] truncate">
                         {post.author.headline || post.author.location || "Huddle Member"}
                       </p>
                     </div>
@@ -293,10 +293,10 @@ export default function FeedPage() {
                   <FormatBadge format={post.format} />
                 </div>
 
-                <h2 className="font-display text-xl sm:text-2xl font-semibold text-[#1F1D1A] mb-2 leading-snug">
+                <h2 className="font-display text-xl sm:text-2xl font-semibold text-[#1F1D1A] dark:text-[#F5EFE6] mb-2 leading-snug">
                   {post.title}
                 </h2>
-                <p className="text-sm sm:text-[15px] text-[#4A433A] leading-relaxed mb-4 whitespace-pre-line">
+                <p className="text-sm sm:text-[15px] text-[#4A433A] dark:text-[#D4CBC0] leading-relaxed mb-4 whitespace-pre-line">
                   {post.description}
                 </p>
 
@@ -307,7 +307,7 @@ export default function FeedPage() {
                         key={t}
                         type="button"
                         onClick={() => setTagFilter(t)}
-                        className="px-2.5 py-1 rounded-lg bg-[#F5F0E7] hover:bg-[#EBE3D5] text-xs font-medium text-[#574F45] transition-colors"
+                        className="px-2.5 py-1 rounded-lg bg-[#F5F0E7] dark:bg-[#26221E] hover:bg-[#EBE3D5] dark:hover:bg-[#302A24] text-xs font-medium text-[#574F45] dark:text-[#C7BEB0] transition-colors"
                       >
                         #{t}
                       </button>
@@ -315,25 +315,25 @@ export default function FeedPage() {
                   </div>
                 )}
 
-                <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-[#6D6458] pb-4 border-b border-[#EFE9DE]">
+                <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-[#6D6458] dark:text-[#A59B8E] pb-4 border-b border-[#EFE9DE] dark:border-[#2C2722]">
                   {post.location_or_link && (
                     <span className="inline-flex items-center gap-1.5">
                       {post.format === "virtual" ? (
-                        <Globe className="w-3.5 h-3.5 text-[#2F5D50]" />
+                        <Globe className="w-3.5 h-3.5 text-[#2F5D50] dark:text-[#7EC4B0]" />
                       ) : (
-                        <MapPin className="w-3.5 h-3.5 text-[#B34B2D]" />
+                        <MapPin className="w-3.5 h-3.5 text-[#B34B2D] dark:text-[#E89275]" />
                       )}
                       {post.location_or_link}
                     </span>
                   )}
                   {post.availability && (
                     <span className="inline-flex items-center gap-1.5">
-                      <Clock className="w-3.5 h-3.5 text-[#9A8F80]" />
+                      <Clock className="w-3.5 h-3.5 text-[#9A8F80] dark:text-[#8F8578]" />
                       {formatAvailability(post.availability)}
                     </span>
                   )}
                   <span className="inline-flex items-center gap-1.5">
-                    <Users className="w-3.5 h-3.5 text-[#9A8F80]" />
+                    <Users className="w-3.5 h-3.5 text-[#9A8F80] dark:text-[#8F8578]" />
                     {post.approved_count + 1}/{post.max_members || 6} in group
                     {post.request_count > 0 ? ` · ${post.request_count} interested` : ""}
                   </span>
@@ -342,7 +342,7 @@ export default function FeedPage() {
                 <div className="pt-4">
                   {isMine ? (
                     <div className="flex items-center justify-between gap-3 flex-wrap">
-                      <span className="text-xs text-[#7A7164]">
+                      <span className="text-xs text-[#7A7164] dark:text-[#A59B8E]">
                         This is your Huddle.
                       </span>
                       <div className="flex items-center gap-2">
@@ -352,7 +352,7 @@ export default function FeedPage() {
                             onClick={() =>
                               navigate(`/messages?conversationId=${post.group_conversation_id}`)
                             }
-                            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#2F5D50] hover:bg-[#254A40] text-white text-xs font-semibold transition-colors"
+                            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#2F5D50] hover:bg-[#254A40] dark:bg-[#3A7262] dark:hover:bg-[#2F5D50] text-white text-xs font-semibold transition-colors"
                           >
                             <MessageCircle className="w-3.5 h-3.5" />
                             Open Group Chat
@@ -360,7 +360,7 @@ export default function FeedPage() {
                         )}
                         <Link
                           to="/my-huddles"
-                          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#F4EFE6] hover:bg-[#EAE2D4] text-xs font-semibold text-[#1F1D1A] transition-colors"
+                          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#F4EFE6] dark:bg-[#26221E] hover:bg-[#EAE2D4] dark:hover:bg-[#302A24] text-xs font-semibold text-[#1F1D1A] dark:text-[#F5EFE6] transition-colors"
                         >
                           Manage in My Huddles →
                         </Link>
@@ -370,19 +370,19 @@ export default function FeedPage() {
                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                       <div className="flex items-center gap-2 text-xs">
                         {myReq.status === "pending" && (
-                          <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#FEF6E6] border border-[#F5DFAF] text-[#9A6715] font-semibold">
+                          <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#FEF6E6] dark:bg-[#332714] border border-[#F5DFAF] dark:border-[#523E1E] text-[#9A6715] dark:text-[#F0C06D] font-semibold">
                             <Clock className="w-3.5 h-3.5" />
                             Count Me In Sent · Waiting for {post.author.name.split(" ")[0]}
                           </span>
                         )}
                         {myReq.status === "approved" && (
-                          <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#EBF3F1] border border-[#CFE3DD] text-[#2F5D50] font-semibold">
+                          <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#EBF3F1] dark:bg-[#1B2E29] border border-[#CFE3DD] dark:border-[#2C4A42] text-[#2F5D50] dark:text-[#82C9B4] font-semibold">
                             <CheckCircle2 className="w-3.5 h-3.5" />
                             You're in the group!
                           </span>
                         )}
                         {myReq.status === "passed" && (
-                          <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#F3EDE3] text-[#7A7164] font-medium">
+                          <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#F3EDE3] dark:bg-[#26221E] text-[#7A7164] dark:text-[#A59B8E] font-medium">
                             Host passed on this one
                           </span>
                         )}
@@ -394,7 +394,7 @@ export default function FeedPage() {
                           onClick={() =>
                             navigate(`/messages?conversationId=${myReq.conversation_id}`)
                           }
-                          className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl bg-[#2F5D50] hover:bg-[#254A40] text-white text-xs font-semibold transition-colors"
+                          className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl bg-[#2F5D50] hover:bg-[#254A40] dark:bg-[#3A7262] dark:hover:bg-[#2F5D50] text-white text-xs font-semibold transition-colors"
                         >
                           <MessageCircle className="w-3.5 h-3.5" />
                           Open Group Chat & Plan Date
@@ -404,16 +404,16 @@ export default function FeedPage() {
                   ) : isComposing ? (
                     <form
                       onSubmit={(e) => handleSendRequest(e, post.id)}
-                      className="bg-[#FAF7F2] border border-[#E4DDD0] rounded-xl p-3.5 space-y-3"
+                      className="bg-[#FAF7F2] dark:bg-[#24201C] border border-[#E4DDD0] dark:border-[#312B25] rounded-xl p-3.5 space-y-3"
                     >
                       <div className="flex items-center justify-between">
-                        <label className="text-xs font-semibold text-[#1F1D1A]">
+                        <label className="text-xs font-semibold text-[#1F1D1A] dark:text-[#F5EFE6]">
                           Say hi to {post.author.name.split(" ")[0]} (optional vibe check)
                         </label>
                         <button
                           type="button"
                           onClick={() => setActiveRequestPostId(null)}
-                          className="text-xs text-[#7A7164] hover:text-[#1F1D1A]"
+                          className="text-xs text-[#7A7164] dark:text-[#A59B8E] hover:text-[#1F1D1A] dark:hover:text-[#F5EFE6]"
                         >
                           Cancel
                         </button>
@@ -423,7 +423,7 @@ export default function FeedPage() {
                         value={noteText}
                         onChange={(e) => setNoteText(e.target.value)}
                         placeholder={`Hey ${post.author.name.split(" ")[0]}! This topic caught my eye because...`}
-                        className="w-full px-3 py-2 rounded-xl border border-[#DED6C8] bg-white text-sm focus:outline-none focus:ring-2 focus:ring-[#C85A3A]/30"
+                        className="w-full px-3 py-2 rounded-xl border border-[#DED6C8] dark:border-[#3A332C] bg-white dark:bg-[#181512] text-[#1F1D1A] dark:text-[#F5EFE6] placeholder:text-[#8C8275] text-sm focus:outline-none focus:ring-2 focus:ring-[#C85A3A]/30"
                       />
                       <div className="flex justify-end gap-2">
                         <button
@@ -438,7 +438,7 @@ export default function FeedPage() {
                     </form>
                   ) : (
                     <div className="flex items-center justify-between gap-3">
-                      <span className="text-xs text-[#7A7164]">
+                      <span className="text-xs text-[#7A7164] dark:text-[#A59B8E]">
                         Interested? Send a quick note to join the group.
                       </span>
                       <button
