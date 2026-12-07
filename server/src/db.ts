@@ -4,6 +4,7 @@ import type {
   EducationItem,
   Post,
   PostFormat,
+  PostInteractionType,
   PostStatus,
   User,
   WorkItem,
@@ -66,6 +67,7 @@ export async function initDb(retries = 12, delayMs = 2000): Promise<void> {
       bio TEXT NOT NULL DEFAULT '',
       can_share JSONB NOT NULL DEFAULT '[]'::jsonb,
       want_to_learn JSONB NOT NULL DEFAULT '[]'::jsonb,
+      preferred_languages JSONB NOT NULL DEFAULT '[]'::jsonb,
       work_experience JSONB NOT NULL DEFAULT '[]'::jsonb,
       education JSONB NOT NULL DEFAULT '[]'::jsonb,
       achievements JSONB NOT NULL DEFAULT '[]'::jsonb,
@@ -80,6 +82,7 @@ export async function initDb(retries = 12, delayMs = 2000): Promise<void> {
       description TEXT NOT NULL,
       tags JSONB NOT NULL DEFAULT '[]'::jsonb,
       format TEXT NOT NULL DEFAULT 'either' CHECK (format IN ('in-person', 'virtual', 'either')),
+      interaction_type TEXT NOT NULL DEFAULT 'learn' CHECK (interaction_type IN ('learn', 'teach', 'debate', 'ask')),
       location_or_link TEXT NOT NULL DEFAULT '',
       availability TEXT NOT NULL DEFAULT '',
       max_members INTEGER NOT NULL DEFAULT 6 CHECK (max_members >= 2 AND max_members <= 6),
@@ -159,15 +162,37 @@ export async function initDb(retries = 12, delayMs = 2000): Promise<void> {
       comment TEXT NOT NULL,
       created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     );
+
+    CREATE TABLE IF NOT EXISTS huddle_interests (
+      id SERIAL PRIMARY KEY,
+      post_id INTEGER NOT NULL REFERENCES posts(id) ON DELETE CASCADE,
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      preference TEXT NOT NULL CHECK (preference IN ('interesting', 'not_interesting')),
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      UNIQUE (post_id, user_id)
+    );
   `);
 
   await pool.query(`
     ALTER TABLE users ADD COLUMN IF NOT EXISTS work_experience JSONB NOT NULL DEFAULT '[]'::jsonb;
     ALTER TABLE users ADD COLUMN IF NOT EXISTS education JSONB NOT NULL DEFAULT '[]'::jsonb;
     ALTER TABLE users ADD COLUMN IF NOT EXISTS achievements JSONB NOT NULL DEFAULT '[]'::jsonb;
+    ALTER TABLE users ADD COLUMN IF NOT EXISTS preferred_languages JSONB NOT NULL DEFAULT '[]'::jsonb;
     ALTER TABLE conversation_members ADD COLUMN IF NOT EXISTS joined_message_id INTEGER NOT NULL DEFAULT 0;
     ALTER TABLE conversation_members ADD COLUMN IF NOT EXISTS last_read_message_id INTEGER NOT NULL DEFAULT 0;
     ALTER TABLE posts ADD COLUMN IF NOT EXISTS max_members INTEGER NOT NULL DEFAULT 6;
+    ALTER TABLE posts ADD COLUMN IF NOT EXISTS interaction_type TEXT NOT NULL DEFAULT 'learn';
+    DO $$
+    BEGIN
+      IF NOT EXISTS (
+        SELECT 1 FROM pg_constraint WHERE conname = 'posts_interaction_type_check'
+      ) THEN
+        ALTER TABLE posts
+          ADD CONSTRAINT posts_interaction_type_check
+          CHECK (interaction_type IN ('learn', 'teach', 'debate', 'ask'));
+      END IF;
+    END $$;
     UPDATE knowledge_dates SET status = 'confirmed', updated_at = NOW() WHERE status = 'proposed';
   `);
 
@@ -259,6 +284,7 @@ export function formatUser(row: QueryResultRow | undefined | null): User | null 
     bio: String(row.bio || ""),
     can_share: safeJsonParse<string[]>(row.can_share, []),
     want_to_learn: safeJsonParse<string[]>(row.want_to_learn, []),
+    preferred_languages: safeJsonParse<string[]>(row.preferred_languages, []),
     work_experience: safeJsonParse<WorkItem[]>(row.work_experience, []),
     education: safeJsonParse<EducationItem[]>(row.education, []),
     achievements: safeJsonParse<AchievementItem[]>(row.achievements, []),
@@ -276,6 +302,7 @@ export function formatPost(row: QueryResultRow | undefined | null): Post | null 
     description: String(row.description),
     tags: safeJsonParse<string[]>(row.tags, []),
     format: row.format as PostFormat,
+    interaction_type: (row.interaction_type || "learn") as PostInteractionType,
     location_or_link: String(row.location_or_link || ""),
     availability: String(row.availability || ""),
     max_members: Number(row.max_members || 6),

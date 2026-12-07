@@ -1,4 +1,5 @@
 export type PostFormat = "in-person" | "virtual" | "either";
+export type PostInteractionType = "learn" | "teach" | "debate" | "ask";
 export type PostStatus = "open" | "matched" | "closed";
 export type RequestStatus = "pending" | "approved" | "passed";
 export type MemberRole = "host" | "member";
@@ -41,6 +42,7 @@ export interface User {
   bio: string;
   can_share: string[];
   want_to_learn: string[];
+  preferred_languages: string[];
   work_experience: WorkItem[];
   education: EducationItem[];
   achievements: AchievementItem[];
@@ -71,6 +73,7 @@ export interface Post {
   description: string;
   tags: string[];
   format: PostFormat;
+  interaction_type: PostInteractionType;
   location_or_link: string;
   availability: string;
   max_members: number;

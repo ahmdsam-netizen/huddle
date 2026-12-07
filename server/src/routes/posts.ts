@@ -99,7 +99,115 @@ router.get("/mine", requireAuth, async (req: Request, res: Response) => {
   }
 });
 
-// Create a new Knowledge Date post
+// List huddles marked as interesting or not_interesting by the current user
+router.get("/interests", requireAuth, async (req: Request, res: Response) => {
+  try {
+    const userId = req.user!.id;
+    const { rows } = await query(
+      `SELECT hi.post_id,
+              hi.preference,
+              hi.updated_at AS marked_at,
+              p.title,
+              p.description,
+              p.format,
+              p.interaction_type,
+              p.tags,
+              p.status,
+              p.created_at,
+              u.id AS author_id,
+              u.name AS author_name,
+              u.avatar_color AS author_avatar_color,
+              u.headline AS author_headline
+       FROM huddle_interests hi
+       JOIN posts p ON p.id = hi.post_id
+       JOIN users u ON u.id = p.author_id
+       WHERE hi.user_id = $1
+       ORDER BY hi.updated_at DESC, hi.id DESC`,
+      [userId]
+    );
+
+    const interests = rows.map((r) => ({
+      post_id: Number(r.post_id),
+      preference: String(r.preference) as "interesting" | "not_interesting",
+      marked_at: r.marked_at,
+      post: {
+        id: Number(r.post_id),
+        title: String(r.title),
+        description: String(r.description),
+        format: String(r.format),
+        interaction_type: String(r.interaction_type || "learn"),
+        tags: safeJsonParse<string[]>(r.tags, []),
+        status: String(r.status),
+        created_at: r.created_at,
+        author: {
+          id: Number(r.author_id),
+          name: String(r.author_name),
+          avatar_color: String(r.author_avatar_color),
+          headline: String(r.author_headline || ""),
+        },
+      },
+    }));
+
+    res.json({ interests });
+  } catch (err) {
+    console.error("Load interests error:", err);
+    res.status(500).json({ error: "Failed to load marked huddles." });
+  }
+});
+
+// Mark or unmark a huddle as interesting / not_interesting for feed personalization
+router.put("/:id/interest", requireAuth, async (req: Request, res: Response) => {
+  try {
+    const userId = req.user!.id;
+    const postId = Number(req.params.id);
+    if (!Number.isInteger(postId)) {
+      res.status(400).json({ error: "Invalid post ID." });
+      return;
+    }
+
+    const { preference } = (req.body || {}) as { preference?: string | null };
+    if (
+      preference !== null &&
+      preference !== undefined &&
+      !["interesting", "not_interesting"].includes(preference)
+    ) {
+      res.status(400).json({
+        error: "Preference must be 'interesting', 'not_interesting', or null.",
+      });
+      return;
+    }
+
+    const { rows: postRows } = await query("SELECT id FROM posts WHERE id = $1", [postId]);
+    if (!postRows[0]) {
+      res.status(404).json({ error: "Post not found." });
+      return;
+    }
+
+    if (!preference) {
+      await query("DELETE FROM huddle_interests WHERE post_id = $1 AND user_id = $2", [
+        postId,
+        userId,
+      ]);
+      res.json({ post_id: postId, preference: null });
+      return;
+    }
+
+    await query(
+      `INSERT INTO huddle_interests (post_id, user_id, preference)
+       VALUES ($1, $2, $3)
+       ON CONFLICT (post_id, user_id)
+       DO UPDATE SET preference = EXCLUDED.preference, updated_at = NOW()`,
+      [postId, userId, preference]
+    );
+
+    res.json({ post_id: postId, preference });
+  } catch (err) {
+    console.error("Update interest error:", err);
+    res.status(500).json({ error: "Failed to update huddle preference." });
+  }
+});
+
+// Create a new Huddle post
 router.post("/", requireAuth, async (req: Request, res: Response) => {
   try {
     const userId = req.user!.id;
@@ -108,6 +216,7 @@ router.post("/", requireAuth, async (req: Request, res: Response) => {
       description,
       tags = [],
       format = "virtual",
+      interaction_type,
       location_or_link = "",
       availability = "",
       max_members = 6,
@@ -116,6 +225,7 @@ router.post("/", requireAuth, async (req: Request, res: Response) => {
       description?: string;
       tags?: unknown;
       format?: string;
+      interaction_type?: string;
       location_or_link?: string;
       availability?: string;
       max_members?: unknown;
@@ -123,6 +233,13 @@ router.post("/", requireAuth, async (req: Request, res: Response) => {
 
     if (!title?.trim() || !description?.trim()) {
       res.status(400).json({ error: "Topic title and description are required." });
+      return;
+    }
+
+    if (!interaction_type || !["learn", "teach", "debate", "ask"].includes(interaction_type)) {
+      res.status(400).json({
+        error: "Please choose an interaction type ('learn', 'teach', 'debate', or 'ask').",
+      });
       return;
     }
 
@@ -148,8 +265,8 @@ router.post("/", requireAuth, async (req: Request, res: Response) => {
       : [];
 
     const { rows } = await query(
-      `INSERT INTO posts (author_id, title, description, tags, format, location_or_link, availability, max_members)
-       VALUES ($1, $2, $3, $4::jsonb, $5, $6, $7, $8)
+      `INSERT INTO posts (author_id, title, description, tags, format, interaction_type, location_or_link, availability, max_members)
+       VALUES ($1, $2, $3, $4::jsonb, $5, $6, $7, $8, $9)
        RETURNING *`,
       [
         userId,
@@ -157,6 +274,7 @@ router.post("/", requireAuth, async (req: Request, res: Response) => {
         description.trim(),
         JSON.stringify(cleanTags),
         validFormat,
+        interaction_type,
         location_or_link.trim(),
         availability.trim(),
         parsedMax,
@@ -195,17 +313,27 @@ router.patch("/:id", requireAuth, async (req: Request, res: Response) => {
       return;
     }
 
-    const { title, description, tags, format, location_or_link, availability, status, max_members } =
-      (req.body || {}) as {
-        title?: string;
-        description?: string;
-        tags?: unknown;
-        format?: string;
-        location_or_link?: string;
-        availability?: string;
-        status?: string;
-        max_members?: unknown;
-      };
+    const {
+      title,
+      description,
+      tags,
+      format,
+      interaction_type,
+      location_or_link,
+      availability,
+      status,
+      max_members,
+    } = (req.body || {}) as {
+      title?: string;
+      description?: string;
+      tags?: unknown;
+      format?: string;
+      interaction_type?: string;
+      location_or_link?: string;
+      availability?: string;
+      status?: string;
+      max_members?: unknown;
+    };
 
     const { rows: approvedCountRows } = await query<{ cnt: number }>(
       "SELECT COUNT(*)::int AS cnt FROM huddle_requests WHERE post_id = $1 AND status = 'approved'",
@@ -238,6 +366,10 @@ router.patch("/:id", requireAuth, async (req: Request, res: Response) => {
       format && ["in-person", "virtual"].includes(format)
         ? format
         : String(existing.format);
+    const nextInteractionType =
+      interaction_type && ["learn", "teach", "debate", "ask"].includes(interaction_type)
+        ? interaction_type
+        : String(existing.interaction_type || "learn");
     const nextLoc =
       typeof location_or_link === "string"
         ? location_or_link.trim()
@@ -259,10 +391,21 @@ router.patch("/:id", requireAuth, async (req: Request, res: Response) => {
 
     const { rows } = await query(
       `UPDATE posts
-       SET title = $1, description = $2, tags = $3::jsonb, format = $4, location_or_link = $5, availability = $6, status = $7, max_members = $8
-       WHERE id = $9
+       SET title = $1, description = $2, tags = $3::jsonb, format = $4, interaction_type = $5, location_or_link = $6, availability = $7, status = $8, max_members = $9
+       WHERE id = $10
        RETURNING *`,
-      [nextTitle, nextDesc, nextTags, nextFormat, nextLoc, nextAvail, nextStatus, nextMaxMembers, postId]
+      [
+        nextTitle,
+        nextDesc,
+        nextTags,
+        nextFormat,
+        nextInteractionType,
+        nextLoc,
+        nextAvail,
+        nextStatus,
+        nextMaxMembers,
+        postId,
+      ]
     );
 
     const post = formatPost(rows[0]);

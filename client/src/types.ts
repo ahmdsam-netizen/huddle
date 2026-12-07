@@ -1,4 +1,6 @@
 export type PostFormat = "in-person" | "virtual" | "either";
+export type PostInteractionType = "learn" | "teach" | "debate" | "ask";
+export type HuddleInterestPreference = "interesting" | "not_interesting";
 export type PostStatus = "open" | "matched" | "closed";
 export type RequestStatus = "pending" | "approved" | "passed";
 export type MemberRole = "host" | "member";
@@ -41,6 +43,7 @@ export interface User {
   bio: string;
   can_share: string[];
   want_to_learn: string[];
+  preferred_languages?: string[];
   work_experience: WorkItem[];
   education: EducationItem[];
   achievements: AchievementItem[];
@@ -71,6 +74,7 @@ export interface Post {
   description: string;
   tags: string[];
   format: PostFormat;
+  interaction_type: PostInteractionType;
   location_or_link: string;
   availability: string;
   max_members: number;
@@ -84,6 +88,7 @@ export interface FeedPost extends Post {
   request_count: number;
   approved_count: number;
   pending_count?: number;
+  my_interest?: HuddleInterestPreference | null;
   my_request: {
     id: number;
     status: RequestStatus;
@@ -136,6 +141,7 @@ export interface OutgoingRequest {
     description: string;
     tags: string[];
     format: PostFormat;
+    interaction_type?: PostInteractionType;
     location_or_link: string;
     availability: string;
     status: PostStatus;
@@ -287,4 +293,26 @@ export interface ProfileStats {
   participated_count: number;
   avg_rating: number | null;
   feedback_count: number;
+}
+
+export interface MarkedHuddleInterest {
+  post_id: number;
+  preference: HuddleInterestPreference;
+  marked_at: string;
+  post: {
+    id: number;
+    title: string;
+    description: string;
+    format: PostFormat;
+    interaction_type: PostInteractionType;
+    tags: string[];
+    status: PostStatus;
+    created_at: string;
+    author: {
+      id: number;
+      name: string;
+      avatar_color: string;
+      headline: string;
+    };
+  };
 }

@@ -391,6 +391,7 @@ async function ensureExtraDemoPersonas(): Promise<void> {
           "Credits, hybrid seats, or outcome tiers? Let's pull up 3 real pricing pages, critique what builds trust vs friction, and trade playbook notes.",
         tags: ["Pricing", "Product Strategy", "AI DevTools"],
         format: "virtual",
+        interaction_type: "debate",
         location_or_link: "Google Meet",
         availability: "2026-12-18T17:30",
       },
@@ -410,6 +411,7 @@ async function ensureExtraDemoPersonas(): Promise<void> {
           "How to spot the 3 highest-risk failure modes in a new API or agent workflow before launch without slowing product velocity.",
         tags: ["Security", "Architecture", "OAuth2"],
         format: "virtual",
+        interaction_type: "teach",
         location_or_link: "Zoom",
         availability: "2026-12-19T14:00",
       },
@@ -429,6 +431,7 @@ async function ensureExtraDemoPersonas(): Promise<void> {
           "Bring a product screen that feels busy—we'll strip away visual noise together using hierarchy, spacing, and restraint.",
         tags: ["Typography", "Minimalism", "Design Engineering"],
         format: "either",
+        interaction_type: "ask",
         location_or_link: "DIFC Coffee or Google Meet",
         availability: "2026-12-21T16:00",
       },
@@ -448,6 +451,7 @@ async function ensureExtraDemoPersonas(): Promise<void> {
           "Let's map your product's North Star into 4-5 leading behavioral inputs so your team knows what actually moves retention.",
         tags: ["Analytics", "Experimentation", "Product"],
         format: "virtual",
+        interaction_type: "teach",
         location_or_link: "Google Meet",
         availability: "2026-12-22T18:00",
       },
@@ -494,14 +498,15 @@ async function ensureExtraDemoPersonas(): Promise<void> {
       idByEmail.set(p.email, userId);
 
       await client.query(
-        `INSERT INTO posts (author_id, title, description, tags, format, location_or_link, availability, status)
-         VALUES ($1, $2, $3, $4::jsonb, $5, $6, $7, 'open')`,
+        `INSERT INTO posts (author_id, title, description, tags, format, interaction_type, location_or_link, availability, status)
+         VALUES ($1, $2, $3, $4::jsonb, $5, $6, $7, $8, 'open')`,
         [
           userId,
           p.post.title,
           p.post.description,
           JSON.stringify(p.post.tags),
           p.post.format,
+          p.post.interaction_type,
           p.post.location_or_link,
           p.post.availability,
         ]
@@ -755,8 +760,8 @@ export async function seedIfEmpty(): Promise<void> {
     ).rows[0].id;
 
     const insertPost = `
-      INSERT INTO posts (author_id, title, description, tags, format, location_or_link, availability, status)
-      VALUES ($1, $2, $3, $4::jsonb, $5, $6, $7, $8)
+      INSERT INTO posts (author_id, title, description, tags, format, interaction_type, location_or_link, availability, status)
+      VALUES ($1, $2, $3, $4::jsonb, $5, $6, $7, $8, $9)
       RETURNING id
     `;
 
@@ -767,6 +772,7 @@ export async function seedIfEmpty(): Promise<void> {
         "I've been building a multi-region token bucket rate limiter in Redis + Lua. Would love to meet folks curious about distributed state, race conditions, or trade notes on how you handle abuse protection in your apps!",
         JSON.stringify(["System Design", "Redis", "Backend"]),
         "in-person",
+        "teach",
         "Indiranagar Third Wave",
         "Weekdays after 6 PM or Saturday morning",
         "open",
@@ -780,6 +786,7 @@ export async function seedIfEmpty(): Promise<void> {
         "If you're a builder who hates awkward discovery calls, let's do a 45-min knowledge date! I'll share my lightweight interview script & synthesis board, and I'd love to hear what you're building.",
         JSON.stringify(["User Interviews", "Product", "UX Research"]),
         "virtual",
+        "teach",
         "Google Meet / Zoom",
         "Tue & Thu afternoons (PST) or flexible",
         "open",
@@ -792,6 +799,7 @@ export async function seedIfEmpty(): Promise<void> {
       "Recently took an agentic workflow from demo to 5k daily users and hit every edge case imaginable. Happy to share what actually worked for evals and latency, and learn how others structure human-in-the-loop flows.",
       JSON.stringify(["AI Agents", "LLM Evals", "Indie Hacking"]),
       "virtual",
+      "debate",
       "Zoom or Discord",
       "Flexible this week",
       "open",
@@ -803,6 +811,7 @@ export async function seedIfEmpty(): Promise<void> {
       "Let's pull up a few favorite apps and dissect why their transitions, spring physics, and keyboard shortcuts feel so crisp. Bring any UI you're polishing!",
       JSON.stringify(["Frontend", "Design Systems", "React"]),
       "in-person",
+      "ask",
       "SoHo Cafe",
       "Wednesday or Friday mornings",
       "open",
@@ -814,6 +823,7 @@ export async function seedIfEmpty(): Promise<void> {
       "Trying to level up my Rust mental model beyond fighting the borrow checker. Looking for folks either learning alongside me or willing to jam on lifetimes and traits over a casual chat.",
       JSON.stringify(["Rust", "Systems", "Learning Together"]),
       "virtual",
+      "learn",
       "Google Meet",
       "Sunday afternoons",
       "open",

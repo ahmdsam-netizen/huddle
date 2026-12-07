@@ -17,6 +17,7 @@ import { apiFetch, formatDateTime, formatRelativeDate } from "../lib/api";
 import { useAuth } from "../context/AuthContext";
 import Avatar from "../components/Avatar";
 import FormatBadge from "../components/FormatBadge";
+import InteractionBadge from "../components/InteractionBadge";
 import ProfileHoverCard from "../components/ProfileHoverCard";
 import type { MyPost, OutgoingRequest } from "../types";
 
@@ -243,6 +244,7 @@ export default function MyPostsPage() {
                   <div className="p-5 sm:p-6 border-b border-[#EFE9DE] dark:border-[#2C2722]">
                     <div className="flex flex-wrap items-start justify-between gap-3 mb-2">
                       <div className="flex items-center gap-2 flex-wrap">
+                        <InteractionBadge type={post.interaction_type} />
                         <FormatBadge format={post.format} />
                         <span
                           className={`px-2.5 py-0.5 rounded-full text-xs font-semibold ${
@@ -489,6 +491,9 @@ export default function MyPostsPage() {
             >
               <div className="space-y-2 min-w-0">
                 <div className="flex items-center gap-2 flex-wrap">
+                  {req.post.interaction_type && (
+                    <InteractionBadge type={req.post.interaction_type} />
+                  )}
                   <FormatBadge format={req.post.format} />
                   {req.status === "pending" && (
                     <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-[#FEF6E6] dark:bg-[#332714] text-[#9A6715] dark:text-[#F0C06D] border border-[#F5DFAF] dark:border-[#523E1E]">
