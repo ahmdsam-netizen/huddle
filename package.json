@@ -14,6 +14,6 @@
     "install:all": "npm install && npm --prefix server install && npm --prefix feed-engine install && npm --prefix socket-server install && npm --prefix gateway install && npm --prefix client install"
   },
   "devDependencies": {
-    "concurrently": "^9.1.2"
+    "concurrently": "^10.1.0"
   }
 }
