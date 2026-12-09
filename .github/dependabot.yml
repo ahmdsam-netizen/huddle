@@ -15,6 +15,19 @@ updates:
       - "/socket-server"
     schedule:
       interval: "weekly"
+    groups:
+      vite-ecosystem:
+        patterns:
+          - "vite"
+          - "@vitejs/*"
+          - "@tailwindcss/vite"
+          - "tailwindcss"
+      react-ecosystem:
+        patterns:
+          - "react"
+          - "react-dom"
+          - "@types/react"
+          - "@types/react-dom"
 
   - package-ecosystem: "docker"
     directories:
